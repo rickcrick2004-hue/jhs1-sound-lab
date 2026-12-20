@@ -1,0 +1,2673 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>中1理科「音」統合ラボ（全5モード）</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans JP & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    /* 全体のフォント・操作感の調整 */
+    :root {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+    }
+    body {
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    /* タブやボタンの押し心地 */
+    .btn-press {
+      transition: transform 0.08s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn-press:active {
+      transform: scale(0.97);
+    }
+    /* 目隠しカードのめくり演出 */
+    .spoiler-card {
+      transition: all 0.2s ease;
+    }
+    /* キャンバスがコンテナに綺麗に収まる設定 */
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    /* カスタムスクロールバー（右パネルの内容が小さい画面で溢れたとき用） */
+    .thin-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+  </style>
+</head>
+<body class="min-h-screen md:h-screen md:overflow-hidden flex flex-col">
+
+  <!-- ==================== 上部ナビゲーションバー（高さ固定） ==================== -->
+  <header class="bg-slate-900 text-white shadow-md shrink-0 z-20 px-2 sm:px-4 py-2 flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
+    <!-- 左：アプリタイトル＆5モード切り替えタブ -->
+    <div class="flex items-center gap-2 overflow-x-auto thin-scroll w-full md:w-auto pb-1 md:pb-0">
+      <div class="hidden xl:flex items-center gap-1.5 pr-2 border-r border-slate-700 shrink-0">
+        <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-500 text-white font-black text-sm">音</span>
+        <span class="font-bold text-sm tracking-tight">中1理科ラボ</span>
+      </div>
+      <nav id="mode-tabs" class="flex items-center gap-1 sm:gap-1.5" role="tablist">
+        <button data-mode="1" class="tab-btn btn-press px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap flex items-center gap-1.5 bg-indigo-600 text-white shadow">
+          <span class="opacity-75 text-[11px]">1</span>伝わり方
+        </button>
+        <button data-mode="2" class="tab-btn btn-press px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-800 text-slate-300 hover:bg-slate-700">
+          <span class="opacity-75 text-[11px]">2</span>波形ラボ
+        </button>
+        <button data-mode="3" class="tab-btn btn-press px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-800 text-slate-300 hover:bg-slate-700">
+          <span class="opacity-75 text-[11px]">3</span>モノコード
+        </button>
+        <button data-mode="4" class="tab-btn btn-press px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-800 text-slate-300 hover:bg-slate-700">
+          <span class="opacity-75 text-[11px]">4</span>音の速さ
+        </button>
+        <button data-mode="5" class="tab-btn btn-press px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-800 text-slate-300 hover:bg-slate-700">
+          <span class="opacity-75 text-[11px]">5</span>練習ドリル
+        </button>
+      </nav>
+    </div>
+
+    <!-- 右：全体ミュート切り替え（初期消音）＆リセット -->
+    <div class="flex items-center gap-2 ml-auto shrink-0">
+      <button id="btn-sound-toggle" class="btn-press flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-700 text-slate-200 border border-slate-600 hover:bg-slate-600" title="教室での誤爆を防ぐため初期状態は消音です">
+        <span id="sound-icon" class="text-base leading-none">🔇</span>
+        <span id="sound-label">消音中 (OFF)</span>
+      </button>
+      <button id="btn-global-reset" class="btn-press flex items-center gap-1 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700">
+        <span>↺</span>
+        <span class="hidden sm:inline">リセット</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- トースト通知（alertの代替、授業の邪魔にならない控えめな表示） -->
+  <div id="toast-box" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300">
+    <div id="toast-msg" class="bg-slate-900/90 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-full shadow-xl border border-slate-700 flex items-center gap-2"></div>
+  </div>
+
+  <!-- ==================== メインコンテンツエリア（左右2分割） ==================== -->
+  <main class="flex-1 flex flex-col md:flex-row gap-3 p-3 md:overflow-hidden min-h-0">
+
+    <!-- ==================== モード1：伝わり方 ==================== -->
+    <section id="panel-mode-1" class="mode-panel w-full h-full flex flex-col md:flex-row gap-3 min-h-0">
+      <!-- 左エリア：観察キャンバス（約63%） -->
+      <div class="md:w-[63%] bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col overflow-hidden min-h-[300px] md:min-h-0">
+        <div class="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80 shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+            <h2 class="font-bold text-sm sm:text-base text-slate-800" id="m1-stage-title">空気の粒と音の伝わり方（縦波）</h2>
+          </div>
+          <span id="m1-status-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700">静止中</span>
+        </div>
+        <div class="relative flex-1 bg-slate-950 min-h-[260px]">
+          <canvas id="canvas-m1"></canvas>
+          <!-- 画面下部の凡例 -->
+          <div class="absolute bottom-2.5 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+            <div class="flex items-center gap-3 bg-slate-900/80 backdrop-blur px-3 py-1.5 rounded-xl border border-slate-700/80 text-[11px] sm:text-xs text-slate-200">
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>空気の粒</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>注目の1粒</span>
+              <span id="m1-air-indicator" class="hidden text-amber-300 font-bold">容器内の空気: 100%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右エリア：操作＆目隠し解説（約37%） -->
+      <div class="md:w-[37%] flex flex-col gap-3 md:overflow-y-auto thin-scroll min-h-0">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 space-y-3 shrink-0">
+          <!-- 実験切替 -->
+          <div>
+            <div class="text-xs font-bold text-slate-500 mb-1.5">実験の種類</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button data-m1-type="air" class="m1-type-btn btn-press py-2.5 px-2 rounded-xl text-sm font-bold bg-indigo-600 text-white shadow-sm">空気の伝わり方</button>
+              <button data-m1-type="vacuum" class="m1-type-btn btn-press py-2.5 px-2 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">真空実験</button>
+            </div>
+          </div>
+
+          <!-- 再生制御 -->
+          <div>
+            <div class="text-xs font-bold text-slate-500 mb-1.5">うごきを操作</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="m1-btn-play" class="btn-press py-3 px-3 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm flex items-center justify-center gap-1.5">
+                <span id="m1-play-icon">▶</span><span id="m1-play-text">スタート</span>
+              </button>
+              <button id="m1-btn-slow" class="btn-press py-3 px-3 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 flex items-center justify-center gap-1.5">
+                <span>🐢</span><span>スロー (0.2倍)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 注目マーカー -->
+          <div>
+            <button id="m1-btn-reddot" class="btn-press w-full py-2.5 px-3 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 flex items-center justify-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>
+              <span id="m1-reddot-text">赤い粒を1つ表示：OFF</span>
+            </button>
+          </div>
+
+          <!-- 真空ポンプ（真空実験モード時のみ表示） -->
+          <div id="m1-vacuum-controls" class="hidden pt-2 border-t border-slate-100">
+            <div class="text-xs font-bold text-amber-700 mb-1.5 flex items-center justify-between">
+              <span>真空ポンプ（容器内の空気の量）</span>
+              <span id="m1-air-badge" class="bg-amber-100 px-2 py-0.5 rounded-md">100%</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button data-air="100" class="m1-air-btn btn-press py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-white shadow-sm">100%</button>
+              <button data-air="50" class="m1-air-btn btn-press py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">50%</button>
+              <button data-air="10" class="m1-air-btn btn-press py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">10%</button>
+              <button data-air="0" class="m1-air-btn btn-press py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">0%真空</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 目隠し解説カード -->
+        <div class="spoiler-card bg-amber-50/90 rounded-2xl border-2 border-dashed border-amber-300 p-3.5 cursor-pointer flex-1 flex flex-col justify-center" data-spoiler="m1">
+          <div class="spoiler-cover flex flex-col items-center justify-center text-center py-3">
+            <span class="text-2xl mb-1">👀</span>
+            <div class="font-bold text-amber-900 text-sm">タップして解説・まとめを表示</div>
+            <div class="text-xs text-amber-700 mt-0.5">発問のあとの答え合わせに使えます</div>
+          </div>
+          <div class="spoiler-content hidden space-y-2 text-xs sm:text-sm text-slate-800">
+            <div class="flex items-center justify-between border-b border-amber-200 pb-1.5">
+              <span class="font-black text-amber-900">💡 音の伝わり方のポイント</span>
+              <span class="text-[11px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">タップで隠す</span>
+            </div>
+            <p class="leading-relaxed">
+              <span class="font-bold text-indigo-700">音源の振動</span> → <span class="font-bold text-sky-700">空気の振動（濃い・うすい）</span> → <span class="font-bold text-emerald-700">鼓膜の振動</span> の順に伝わります。
+            </p>
+            <p class="leading-relaxed">
+              🔴 空気の粒は耳まで飛んでいくのではなく、<span class="font-bold underline decoration-rose-400 decoration-2">その場で左右に往復するだけ</span>です。
+            </p>
+            <p class="leading-relaxed bg-white/80 p-2 rounded-xl border border-amber-200">
+              <span class="font-bold text-amber-800">真空実験：</span>空気を抜くと振動を伝える物質がなくなるため、スピーカーが震えていても<span class="font-bold text-rose-600">音は聞こえません</span>（宇宙空間も同じ）。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== モード2：波形ラボ ==================== -->
+    <section id="panel-mode-2" class="mode-panel hidden w-full h-full flex flex-col md:flex-row gap-3 min-h-0">
+      <!-- 左エリア：オシロスコープ -->
+      <div class="md:w-[63%] bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col overflow-hidden min-h-[300px] md:min-h-0">
+        <div class="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80 shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-cyan-500"></span>
+            <h2 class="font-bold text-sm sm:text-base text-slate-800">オシロスコープ（1目盛り = 0.001秒）</h2>
+          </div>
+          <div class="flex items-center gap-2 text-xs font-bold">
+            <span class="inline-flex items-center gap-1 text-slate-500"><span class="w-3 h-0.5 bg-slate-400 inline-block"></span>基準</span>
+            <span class="inline-flex items-center gap-1 text-cyan-600"><span class="w-3 h-1 bg-cyan-400 inline-block rounded"></span>現在の音</span>
+          </div>
+        </div>
+        <div class="relative flex-1 bg-slate-950 min-h-[260px]">
+          <canvas id="canvas-m2"></canvas>
+          <!-- 波形を隠すクイズ用カーテン -->
+          <div id="m2-blind-overlay" class="hidden absolute inset-0 bg-slate-900/95 backdrop-blur-sm flex flex-col items-center justify-center text-center p-6 z-10">
+            <div class="w-16 h-16 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center text-3xl mb-3">🎧</div>
+            <div class="text-white font-black text-lg sm:text-xl mb-1">波形をかくしています</div>
+            <p class="text-slate-300 text-xs sm:text-sm max-w-sm">音を聴いて「基準より高い？低い？」「大きい？小さい？」を予想してから、波形を表示しよう！</p>
+            <button id="m2-btn-unblind" class="btn-press mt-4 px-5 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-sm shadow-lg">波形を表示する</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右エリア：操作＆目隠し解説 -->
+      <div class="md:w-[37%] flex flex-col gap-3 md:overflow-y-auto thin-scroll min-h-0">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 space-y-3 shrink-0">
+          <!-- 音の大きさ（振幅） -->
+          <div>
+            <div class="text-xs font-bold text-slate-500 mb-1.5">音の大きさ（波のふれ幅）</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-amp="small" class="m2-amp-btn btn-press py-2.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">小</button>
+              <button data-amp="medium" class="m2-amp-btn btn-press py-2.5 rounded-xl text-sm font-bold bg-indigo-600 text-white shadow-sm">中（基準）</button>
+              <button data-amp="large" class="m2-amp-btn btn-press py-2.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">大</button>
+            </div>
+          </div>
+
+          <!-- 音の高さ（振動数） -->
+          <div>
+            <div class="text-xs font-bold text-slate-500 mb-1.5">音の高さ（波の数）</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-freq="200" class="m2-freq-btn btn-press py-2.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">低い</button>
+              <button data-freq="400" class="m2-freq-btn btn-press py-2.5 rounded-xl text-sm font-bold bg-indigo-600 text-white shadow-sm">ふつう</button>
+              <button data-freq="800" class="m2-freq-btn btn-press py-2.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">高い</button>
+            </div>
+          </div>
+
+          <!-- 再生ボタン -->
+          <div class="grid grid-cols-2 gap-2 pt-0.5">
+            <button id="m2-btn-play-curr" class="btn-press py-3 px-2 rounded-xl text-sm font-bold bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm flex items-center justify-center gap-1.5">
+              <span>🔊</span><span>現在の音を鳴らす</span>
+            </button>
+            <button id="m2-btn-play-ref" class="btn-press py-3 px-2 rounded-xl text-sm font-bold bg-slate-700 hover:bg-slate-600 text-white shadow-sm flex items-center justify-center gap-1.5">
+              <span>🔔</span><span>基準の音を鳴らす</span>
+            </button>
+          </div>
+
+          <!-- 授業用ギミック -->
+          <div class="pt-2 border-t border-slate-100 space-y-1.5">
+            <div class="text-xs font-bold text-slate-500">授業用ガイド・クイズ</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button id="m2-toggle-ref" class="btn-press py-2 px-1.5 rounded-xl text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-300">基準を重ねる</button>
+              <button id="m2-toggle-guide" class="btn-press py-2 px-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200">1周期・振幅</button>
+              <button id="m2-toggle-blind" class="btn-press py-2 px-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200">波形を隠す</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 目隠し解説カード -->
+        <div class="spoiler-card bg-amber-50/90 rounded-2xl border-2 border-dashed border-amber-300 p-3.5 cursor-pointer flex-1 flex flex-col justify-center" data-spoiler="m2">
+          <div class="spoiler-cover flex flex-col items-center justify-center text-center py-3">
+            <span class="text-2xl mb-1">👀</span>
+            <div class="font-bold text-amber-900 text-sm">タップして数値・Hz計算・まとめを表示</div>
+            <div class="text-xs text-amber-700 mt-0.5">現在の波の振動数と計算式を確認できます</div>
+          </div>
+          <div class="spoiler-content hidden space-y-2 text-xs sm:text-sm text-slate-800">
+            <div class="flex items-center justify-between border-b border-amber-200 pb-1.5">
+              <span class="font-black text-amber-900">📊 現在の波形データ</span>
+              <span class="text-[11px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">タップで隠す</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="bg-white p-2 rounded-xl border border-amber-200">
+                <div class="text-[11px] text-slate-500 font-bold">振幅（大きさ）</div>
+                <div id="m2-exp-amp" class="font-black text-indigo-700 text-base">中（基準）</div>
+              </div>
+              <div class="bg-white p-2 rounded-xl border border-amber-200">
+                <div class="text-[11px] text-slate-500 font-bold">振動数（高さ）</div>
+                <div id="m2-exp-freq" class="font-black text-cyan-700 text-base">400 Hz</div>
+              </div>
+            </div>
+            <div class="bg-white/90 p-2.5 rounded-xl border border-amber-200">
+              <div class="text-[11px] font-bold text-amber-800 mb-0.5">振動数（Hz）の求め方</div>
+              <div id="m2-exp-formula" class="font-mono font-bold text-slate-900 text-xs sm:text-sm">1秒 ÷ 0.0025秒 = 400 Hz</div>
+              <div id="m2-exp-count" class="text-[11px] text-slate-600 mt-1">※ 画面（0.01秒間）に波が4個 → 1秒間では400回振動</div>
+            </div>
+            <p class="text-xs leading-relaxed text-slate-700">
+              <b>振幅</b>が大きいほど「大きい音」、<b>振動数（Hz）</b>が大きいほど「高い音」になります。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== モード3：モノコード ==================== -->
+    <section id="panel-mode-3" class="mode-panel hidden w-full h-full flex flex-col md:flex-row gap-3 min-h-0">
+      <!-- 左エリア：上段モノコード＋下段波形 -->
+      <div class="md:w-[63%] flex flex-col gap-3 min-h-[340px] md:min-h-0">
+        <!-- 上段：モノコード実験装置 -->
+        <div class="flex-[54] bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col overflow-hidden min-h-[175px]">
+          <div class="px-4 py-2 border-b border-slate-100 flex items-center justify-between bg-slate-50/80 shrink-0">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+              <h2 class="font-bold text-sm text-slate-800">モノコード（弦を直接タップしてもはじけます）</h2>
+            </div>
+            <span id="m3-cond-summary" class="text-xs font-bold text-slate-500">ふつう・太い・弱い・弱く</span>
+          </div>
+          <div class="relative flex-1 bg-gradient-to-b from-amber-50/40 to-orange-50/40 cursor-pointer">
+            <canvas id="canvas-m3-string"></canvas>
+          </div>
+        </div>
+
+        <!-- 下段：連動オシロスコープ -->
+        <div class="flex-[46] bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col overflow-hidden min-h-[155px]">
+          <div class="px-4 py-1.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80 shrink-0">
+            <span class="font-bold text-xs sm:text-sm text-slate-800">連動オシロスコープ波形</span>
+            <div class="flex items-center gap-3 text-[11px] font-bold">
+              <span class="text-slate-400 flex items-center gap-1"><span class="w-3 h-0.5 bg-slate-400 inline-block"></span>1つ前</span>
+              <span class="text-emerald-600 flex items-center gap-1"><span class="w-3 h-1 bg-emerald-400 inline-block rounded"></span>今回</span>
+            </div>
+          </div>
+          <div class="relative flex-1 bg-slate-950">
+            <canvas id="canvas-m3-wave"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右エリア：4条件ボタン＆解説 -->
+      <div class="md:w-[37%] flex flex-col gap-3 md:overflow-y-auto thin-scroll min-h-0">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 space-y-2.5 shrink-0">
+          <!-- 長さ -->
+          <div>
+            <div class="text-xs font-bold text-slate-500 mb-1">① 弦の長さ（駒の位置）</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-m3-len="long" class="m3-len-btn btn-press py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">長い</button>
+              <button data-m3-len="mid" class="m3-len-btn btn-press py-2 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-sm">ふつう</button>
+              <button data-m3-len="short" class="m3-len-btn btn-press py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">短い</button>
+            </div>
+          </div>
+          <!-- 太さ & 張り方 -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <div class="text-xs font-bold text-slate-500 mb-1">② 弦の太さ</div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button data-m3-thick="thick" class="m3-thick-btn btn-press py-2 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-sm">太い</button>
+                <button data-m3-thick="thin" class="m3-thick-btn btn-press py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">細い</button>
+              </div>
+            </div>
+            <div>
+              <div class="text-xs font-bold text-slate-500 mb-1">③ 張り方(おもり)</div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button data-m3-tens="weak" class="m3-tens-btn btn-press py-2 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-sm">弱い</button>
+                <button data-m3-tens="strong" class="m3-tens-btn btn-press py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">強い</button>
+              </div>
+            </div>
+          </div>
+          <!-- はじき方 -->
+          <div>
+            <div class="text-xs font-bold text-slate-500 mb-1">④ はじく強さ</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button data-m3-pluck="weak" class="m3-pluck-btn btn-press py-2 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-sm">弱くはじく</button>
+              <button data-m3-pluck="strong" class="m3-pluck-btn btn-press py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">強くはじく</button>
+            </div>
+          </div>
+
+          <!-- メインアクション：弦をはじく -->
+          <button id="m3-btn-pluck" class="btn-press w-full py-3.5 rounded-xl text-base font-black bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white shadow-md flex items-center justify-center gap-2">
+            <span>🎸</span><span>弦をはじく！</span>
+          </button>
+
+          <!-- 比較スイッチ -->
+          <button id="m3-toggle-prev" class="btn-press w-full py-2 px-3 rounded-xl text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-300 flex items-center justify-center gap-1.5">
+            <span id="m3-prev-icon">☑</span><span>1つ前の波形をうすく残す：ON</span>
+          </button>
+        </div>
+
+        <!-- 目隠し解説カード -->
+        <div class="spoiler-card bg-amber-50/90 rounded-2xl border-2 border-dashed border-amber-300 p-3.5 cursor-pointer flex-1 flex flex-col justify-center" data-spoiler="m3">
+          <div class="spoiler-cover flex flex-col items-center justify-center text-center py-2">
+            <span class="text-2xl mb-1">👀</span>
+            <div class="font-bold text-amber-900 text-sm">タップして結果と4条件のまとめを表示</div>
+            <div class="text-xs text-amber-700 mt-0.5">条件を1つだけ変えて比較してみよう</div>
+          </div>
+          <div class="spoiler-content hidden space-y-2 text-xs sm:text-sm text-slate-800">
+            <div class="flex items-center justify-between border-b border-amber-200 pb-1">
+              <span class="font-black text-amber-900">🎸 モノコードの法則</span>
+              <span class="text-[11px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">タップで隠す</span>
+            </div>
+            <div class="bg-white p-2 rounded-xl border border-amber-200 text-xs">
+              <span class="text-slate-500 font-bold">現在の音：</span>
+              <span id="m3-exp-result" class="font-black text-indigo-700">基準の高さ（約217Hz）・小さい音</span>
+            </div>
+            <ul class="space-y-1 text-xs leading-relaxed">
+              <li>🔺 <b class="text-rose-600">高くする3条件</b>：弦を<b>短く</b>・<b>細く</b>・<b>強く張る</b>（振動が速くなる）</li>
+              <li>🔊 <b class="text-emerald-700">大きくする条件</b>：弦を<b>強くはじく</b>（※音の高さ＝振動数は変わらない！）</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== モード4：音の速さ ==================== -->
+    <section id="panel-mode-4" class="mode-panel hidden w-full h-full flex flex-col md:flex-row gap-3 min-h-0">
+      <!-- 左エリア：距離マップ＆ストップウォッチ -->
+      <div class="md:w-[63%] bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col overflow-hidden min-h-[300px] md:min-h-0">
+        <!-- ストップウォッチヘッダー -->
+        <div class="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between bg-slate-900 text-white shrink-0">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xs font-bold text-slate-400">経過時間</span>
+            <span id="m4-stopwatch" class="font-mono font-black text-2xl sm:text-3xl tracking-wider text-emerald-400">0.00 <span class="text-sm font-bold text-slate-300">秒</span></span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="m4-phase-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-700 text-slate-200">待機中</span>
+          </div>
+        </div>
+        <div class="relative flex-1 bg-slate-900 min-h-[250px]">
+          <canvas id="canvas-m4"></canvas>
+          <!-- 崖で一時停止したときの強調バナー -->
+          <div id="m4-cliff-banner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 bg-amber-500 text-slate-950 font-black text-xs sm:text-sm px-4 py-2 rounded-full shadow-lg flex items-center gap-2 whitespace-nowrap">
+            <span>⛰️ 崖に到着！（ちょうど片道分）</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右エリア：操作＆目隠し解説 -->
+      <div class="md:w-[37%] flex flex-col gap-3 md:overflow-y-auto thin-scroll min-h-0">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 space-y-3 shrink-0">
+          <!-- 場面切替 -->
+          <div>
+            <div class="text-xs font-bold text-slate-500 mb-1.5">実験の場面</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button data-m4-scene="firework" class="m4-scene-btn btn-press py-2.5 px-2 rounded-xl text-sm font-bold bg-indigo-600 text-white shadow-sm">🎆 花火（片道）</button>
+              <button data-m4-scene="echo" class="m4-scene-btn btn-press py-2.5 px-2 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">⛰️ やまびこ（往復）</button>
+            </div>
+          </div>
+
+          <!-- 距離プリセット -->
+          <div>
+            <div class="text-xs font-bold text-slate-500 mb-1.5">対象までの距離</div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button data-dist="340" class="m4-dist-btn btn-press py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">340m</button>
+              <button data-dist="680" class="m4-dist-btn btn-press py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-sm">680m</button>
+              <button data-dist="1020" class="m4-dist-btn btn-press py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">1020m</button>
+              <button data-dist="1700" class="m4-dist-btn btn-press py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">1700m</button>
+            </div>
+          </div>
+
+          <!-- 再生制御 -->
+          <div class="grid grid-cols-2 gap-2">
+            <button id="m4-btn-start" class="btn-press py-3 px-3 rounded-xl text-sm font-black bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm flex items-center justify-center gap-1.5">
+              <span id="m4-start-icon">▶</span><span id="m4-start-text">スタート</span>
+            </button>
+            <button id="m4-btn-reset" class="btn-press py-3 px-3 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200">
+              ↺ やり直す
+            </button>
+          </div>
+
+          <!-- 授業用ギミック＆音速設定 -->
+          <div class="pt-2 border-t border-slate-100 space-y-2">
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="m4-toggle-cliff" class="btn-press py-2 px-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-400 border border-slate-200" disabled>崖で一時停止：OFF</button>
+              <button id="m4-toggle-hidedist" class="btn-press py-2 px-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200">距離を隠す：OFF</button>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="font-bold text-slate-500">音の速さ:</span>
+              <div class="flex gap-1.5">
+                <button data-speed="340" class="m4-speed-btn btn-press px-2.5 py-1 rounded-lg font-bold bg-slate-800 text-white">340m/s (15℃)</button>
+                <button data-speed="331" class="m4-speed-btn btn-press px-2.5 py-1 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">331m/s (0℃)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 目隠し解説カード -->
+        <div class="spoiler-card bg-amber-50/90 rounded-2xl border-2 border-dashed border-amber-300 p-3.5 cursor-pointer flex-1 flex flex-col justify-center" data-spoiler="m4">
+          <div class="spoiler-cover flex flex-col items-center justify-center text-center py-2">
+            <span class="text-2xl mb-1">👀</span>
+            <div class="font-bold text-amber-900 text-sm">タップして公式と計算式を表示</div>
+            <div class="text-xs text-amber-700 mt-0.5">片道と往復（÷2）の違いを確認しよう</div>
+          </div>
+          <div class="spoiler-content hidden space-y-2 text-xs sm:text-sm text-slate-800">
+            <div class="flex items-center justify-between border-b border-amber-200 pb-1">
+              <span class="font-black text-amber-900">⏱️ 音の速さの計算</span>
+              <span class="text-[11px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">タップで隠す</span>
+            </div>
+            <div class="bg-white p-2.5 rounded-xl border border-amber-200 space-y-1">
+              <div id="m4-exp-rule" class="text-xs font-bold text-indigo-700">片道（花火・雷）：距離 ＝ 音の速さ × 時間</div>
+              <div id="m4-exp-calc" class="font-mono font-black text-slate-900 text-sm">340 × 2.0 = 680 m</div>
+            </div>
+            <p class="text-xs leading-relaxed text-slate-700">
+              光は秒速約30万kmなので一瞬で届きます。<b>やまびこ</b>は崖まで「行って・戻ってくる（往復）」ため、最後に<b>÷ 2</b>（または時間を半分）にします！
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== モード5：練習ドリル ==================== -->
+    <section id="panel-mode-5" class="mode-panel hidden w-full h-full flex flex-col md:flex-row gap-3 min-h-0">
+      <!-- 左エリア：問題文＋図解 -->
+      <div class="md:w-[58%] bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col overflow-hidden min-h-[300px] md:min-h-0">
+        <div class="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80 shrink-0">
+          <div class="flex items-center gap-2">
+            <span id="m5-q-cat" class="text-xs font-black px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-700">波形・Hz</span>
+            <span id="m5-q-num" class="text-xs font-bold text-slate-500">第 1 問</span>
+          </div>
+          <button id="m5-btn-hint" class="btn-press text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 hover:bg-amber-200 border border-amber-300">
+            💡 ヒントを見る
+          </button>
+        </div>
+
+        <div class="p-4 flex flex-col flex-1 gap-3 overflow-y-auto thin-scroll">
+          <!-- 問題文 -->
+          <h3 id="m5-q-text" class="text-sm sm:text-base lg:text-lg font-bold text-slate-900 leading-relaxed">
+            問題文を読み込んでいます...
+          </h3>
+
+          <!-- ヒント枠（タップで表示） -->
+          <div id="m5-hint-box" class="hidden bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-amber-900 font-medium"></div>
+
+          <!-- 図解キャンバス -->
+          <div class="flex-1 min-h-[170px] bg-slate-950 rounded-xl overflow-hidden relative border border-slate-200">
+            <canvas id="canvas-m5"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右エリア：カテゴリ切替・4択ボタン・判定 -->
+      <div class="md:w-[42%] flex flex-col gap-3 md:overflow-y-auto thin-scroll min-h-0">
+        <!-- スコア＆出題カテゴリ -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 space-y-2.5 shrink-0">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-500">出題範囲</span>
+            <div class="flex items-center gap-2 text-xs font-black">
+              <span class="bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">正解: <span id="m5-score">0</span></span>
+              <span class="bg-orange-100 text-orange-700 px-2.5 py-1 rounded-full">🔥 <span id="m5-streak">0</span>連続</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button data-cat="all" class="m5-cat-btn btn-press py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm">全範囲</button>
+            <button data-cat="wave" class="m5-cat-btn btn-press py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">波形・Hz</button>
+            <button data-cat="mono" class="m5-cat-btn btn-press py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">モノコード</button>
+            <button data-cat="speed" class="m5-cat-btn btn-press py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">速さ・他</button>
+          </div>
+        </div>
+
+        <!-- 4択回答エリア -->
+        <div id="m5-choices" class="grid grid-cols-1 gap-2 shrink-0">
+          <!-- JSで4つのボタンを動的生成 -->
+        </div>
+
+        <!-- 判定＆解説エリア -->
+        <div id="m5-feedback" class="hidden rounded-2xl p-3.5 border-2 flex-1 flex flex-col justify-between gap-2.5">
+          <div>
+            <div id="m5-fb-title" class="font-black text-base mb-1">⭕ 正解！</div>
+            <p id="m5-fb-desc" class="text-xs sm:text-sm leading-relaxed font-medium"></p>
+          </div>
+          <button id="m5-btn-next" class="btn-press w-full py-3 rounded-xl font-black text-sm bg-indigo-600 hover:bg-indigo-500 text-white shadow">
+            次の問題へ →
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== JavaScript 統合ロジック ==================== -->
+  <script>
+    /**
+     * =========================================================================
+     * 共通管理：音声エンジン（Web Audio API）、状態管理、トースト通知
+     * =========================================================================
+     */
+    const App = {
+      currentMode: 1,
+      soundEnabled: false, // 教室配慮のため初期状態は必ず消音
+      audioCtx: null,
+      activeNodes: [],
+      m1Osc: null,
+      m1Gain: null,
+      toastTimer: null,
+      mutedHintShown: false
+    };
+
+    // トーストメッセージを表示（alertは一切使わない）
+    function showToast(message) {
+      const box = document.getElementById('toast-box');
+      const msg = document.getElementById('toast-msg');
+      msg.textContent = message;
+      box.classList.remove('opacity-0');
+      clearTimeout(App.toastTimer);
+      App.toastTimer = setTimeout(() => {
+        box.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    // AudioContextの安全な初期化・再開（iPad/Safari対応）
+    function ensureAudioContext() {
+      try {
+        if (!App.audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          App.audioCtx = new AudioContextClass();
+        }
+        if (App.audioCtx.state === 'suspended') {
+          App.audioCtx.resume();
+        }
+        return App.audioCtx;
+      } catch (e) {
+        console.warn('Web Audio API unavailable:', e);
+        return null;
+      }
+    }
+
+    // 鳴っているすべての音を即座に安全に停止する
+    function stopAllSounds() {
+      if (App.m1Osc) {
+        try {
+          if (App.m1Gain && App.audioCtx) {
+            App.m1Gain.gain.setTargetAtTime(0, App.audioCtx.currentTime, 0.015);
+          }
+          App.m1Osc.stop(App.audioCtx ? App.audioCtx.currentTime + 0.05 : 0);
+        } catch (_) {}
+        App.m1Osc = null;
+        App.m1Gain = null;
+      }
+      App.activeNodes.forEach(item => {
+        try {
+          if (item.gain && App.audioCtx) {
+            item.gain.gain.setTargetAtTime(0, App.audioCtx.currentTime, 0.015);
+          }
+          if (item.osc) item.osc.stop(App.audioCtx ? App.audioCtx.currentTime + 0.05 : 0);
+        } catch (_) {}
+      });
+      App.activeNodes = [];
+    }
+
+    // 単発の純音（モード2の波形ラボ用）
+    function playSineTone(freq, ampLevel, durationSec = 1.0) {
+      if (!App.soundEnabled) {
+        if (!App.mutedHintShown) {
+          showToast('🔇 消音中です（音を聴くには右上の「消音中」をタップ）');
+          App.mutedHintShown = true;
+        }
+        return;
+      }
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      stopAllSounds();
+
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const vol = ampLevel === 'small' ? 0.06 : ampLevel === 'large' ? 0.34 : 0.16;
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.03);
+      gain.gain.setValueAtTime(vol, now + durationSec - 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + durationSec + 0.02);
+
+      const entry = { osc, gain };
+      App.activeNodes.push(entry);
+      osc.onended = () => {
+        App.activeNodes = App.activeNodes.filter(n => n !== entry);
+      };
+    }
+
+    // 弦をはじく音（モード3のモノコード用：倍音を含む減衰音）
+    function playPluckTone(freq, isStrong) {
+      if (!App.soundEnabled) {
+        if (!App.mutedHintShown) {
+          showToast('🔇 消音中です（音を聴くには右上の「消音中」をタップ）');
+          App.mutedHintShown = true;
+        }
+        return;
+      }
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(freq * (isStrong ? 5.0 : 3.2), now);
+      filter.frequency.exponentialRampToValueAtTime(freq * 1.1, now + 1.3);
+
+      const peakVol = isStrong ? 0.42 : 0.14;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peakVol, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 1.5);
+
+      const entry = { osc, gain };
+      App.activeNodes.push(entry);
+      osc.onended = () => {
+        App.activeNodes = App.activeNodes.filter(n => n !== entry);
+      };
+    }
+
+    // 効果音（花火の「ドン！」／やまびこ発声・反射／ドリル正誤）
+    function playEffectSound(type) {
+      if (!App.soundEnabled) return;
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      if (type === 'boom') {
+        // 花火のドン！（ノイズ＋低音パンチ）
+        const bufferSize = ctx.sampleRate * 0.6;
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.15));
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(220, now);
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.55, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        noise.start(now);
+      } else if (type === 'shout' || type === 'echoReturn') {
+        // ヤッホー風の2音サイン波
+        const vol = type === 'shout' ? 0.22 : 0.11;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now); // C5
+        osc.frequency.setValueAtTime(659.25, now + 0.11); // E5
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      } else if (type === 'correct') {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(660, now);
+        osc.frequency.setValueAtTime(880, now + 0.09);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.32);
+      } else if (type === 'wrong') {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.linearRampToValueAtTime(150, now + 0.22);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.27);
+      }
+    }
+
+    // キャンバスを高DPI対応サイズに合わせるヘルパー
+    function setupCanvas(canvas) {
+      if (!canvas) return null;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return null;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const targetW = Math.round(rect.width * dpr);
+      const targetH = Math.round(rect.height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w: rect.width, h: rect.height };
+    }
+
+    // 目隠しカードの開閉リセット＆イベント登録
+    function initSpoilers() {
+      document.querySelectorAll('.spoiler-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const cover = card.querySelector('.spoiler-cover');
+          const content = card.querySelector('.spoiler-content');
+          const isHidden = content.classList.contains('hidden');
+          if (isHidden) {
+            cover.classList.add('hidden');
+            content.classList.remove('hidden');
+            card.classList.remove('border-dashed');
+            card.classList.add('border-solid', 'bg-amber-50');
+          } else {
+            cover.classList.remove('hidden');
+            content.classList.add('hidden');
+            card.classList.add('border-dashed');
+          }
+        });
+      });
+    }
+
+    function hideSpoiler(modeKey) {
+      const card = document.querySelector(`.spoiler-card[data-spoiler="${modeKey}"]`);
+      if (!card) return;
+      card.querySelector('.spoiler-cover').classList.remove('hidden');
+      card.querySelector('.spoiler-content').classList.add('hidden');
+      card.classList.add('border-dashed');
+    }
+
+    /**
+     * =========================================================================
+     * モード1：音の伝わり方（縦波の疎密＆真空実験）
+     * =========================================================================
+     */
+    const Mode1 = {
+      type: 'air',       // 'air' | 'vacuum'
+      playing: false,
+      slow: false,
+      showRedDot: false,
+      airLevel: 100,     // 100, 50, 10, 0
+      phase: 0,
+      particles: [],
+
+      initParticles() {
+        this.particles = [];
+        const cols = 34;
+        const rows = 9;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const isCenter = (r === 4 && c === 15);
+            // 疑似ランダムな微細オフセットで自然な空気分子配置にする
+            const jitterX = isCenter ? 0 : (Math.sin(r * 19.3 + c * 7.1) * 0.28);
+            const jitterY = isCenter ? 0 : (Math.cos(r * 11.7 + c * 13.5) * 0.25);
+            // 真空時の間引き用しきい値（0〜100）
+            const threshold = isCenter ? 5 : ((r * 37 + c * 53) % 100);
+            this.particles.push({
+              nx: (c + 0.5 + jitterX) / cols,
+              ny: (r + 0.5 + jitterY) / rows,
+              isCenter,
+              threshold
+            });
+          }
+        }
+      },
+
+      updateSound() {
+        if (!App.soundEnabled || App.currentMode !== 1 || !this.playing) {
+          if (App.m1Osc) {
+            try {
+              App.m1Gain.gain.setTargetAtTime(0, App.audioCtx.currentTime, 0.02);
+              App.m1Osc.stop(App.audioCtx.currentTime + 0.06);
+            } catch (_) {}
+            App.m1Osc = null;
+            App.m1Gain = null;
+          }
+          return;
+        }
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+
+        const targetVol = this.type === 'air'
+          ? 0.14
+          : (this.airLevel === 100 ? 0.14 : this.airLevel === 50 ? 0.065 : this.airLevel === 10 ? 0.015 : 0);
+
+        if (!App.m1Osc) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(340, ctx.currentTime);
+          gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          App.m1Osc = osc;
+          App.m1Gain = gain;
+        }
+        App.m1Gain.gain.setTargetAtTime(Math.max(0.0001, targetVol), ctx.currentTime, 0.05);
+      },
+
+      reset() {
+        this.playing = false;
+        this.slow = false;
+        this.showRedDot = false;
+        this.airLevel = 100;
+        this.phase = 0;
+        this.type = 'air';
+        this.updateUI();
+        this.updateSound();
+        hideSpoiler('m1');
+        this.draw();
+      },
+
+      updateUI() {
+        // 実験種別ボタン
+        document.querySelectorAll('.m1-type-btn').forEach(btn => {
+          const active = btn.dataset.m1Type === this.type;
+          btn.className = `m1-type-btn btn-press py-2.5 px-2 rounded-xl text-sm font-bold ${active ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
+        });
+        // タイトル・真空パネル表示
+        document.getElementById('m1-stage-title').textContent =
+          this.type === 'air' ? '空気の粒と音の伝わり方（縦波）' : '真空実験（ベルジャーと空気の量）';
+        document.getElementById('m1-vacuum-controls').classList.toggle('hidden', this.type !== 'vacuum');
+        const ind = document.getElementById('m1-air-indicator');
+        ind.classList.toggle('hidden', this.type !== 'vacuum');
+        ind.textContent = `容器内の空気: ${this.airLevel}%${this.airLevel === 0 ? '（真空）' : ''}`;
+        document.getElementById('m1-air-badge').textContent = `${this.airLevel}%`;
+
+        // 空気量ボタン
+        document.querySelectorAll('.m1-air-btn').forEach(btn => {
+          const active = Number(btn.dataset.air) === this.airLevel;
+          btn.className = `m1-air-btn btn-press py-2.5 rounded-xl text-xs sm:text-sm font-bold ${active ? 'bg-amber-500 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
+        });
+
+        // 再生・スロー・赤粒ボタン
+        const playBtn = document.getElementById('m1-btn-play');
+        document.getElementById('m1-play-icon').textContent = this.playing ? '⏸' : '▶';
+        document.getElementById('m1-play-text').textContent = this.playing ? '一時停止' : 'スタート';
+        playBtn.className = `btn-press py-3 px-3 rounded-xl text-sm font-bold text-white shadow-sm flex items-center justify-center gap-1.5 ${this.playing ? 'bg-rose-600 hover:bg-rose-500' : 'bg-emerald-600 hover:bg-emerald-500'}`;
+
+        const slowBtn = document.getElementById('m1-btn-slow');
+        slowBtn.className = `btn-press py-3 px-3 rounded-xl text-sm font-bold border flex items-center justify-center gap-1.5 ${this.slow ? 'bg-amber-100 text-amber-900 border-amber-400' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border-slate-200'}`;
+
+        const redBtn = document.getElementById('m1-btn-reddot');
+        document.getElementById('m1-reddot-text').textContent = `赤い粒を1つ表示：${this.showRedDot ? 'ON' : 'OFF'}`;
+        redBtn.className = `btn-press w-full py-2.5 px-3 rounded-xl text-sm font-bold border flex items-center justify-center gap-2 ${this.showRedDot ? 'bg-rose-100 text-rose-800 border-rose-300' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border-slate-200'}`;
+
+        const badge = document.getElementById('m1-status-badge');
+        if (!this.playing) {
+          badge.textContent = '静止中';
+          badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700';
+        } else if (this.type === 'vacuum' && this.airLevel === 0) {
+          badge.textContent = '真空（音は伝わらない）';
+          badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700';
+        } else {
+          badge.textContent = this.slow ? 'スロー再生中' : '振動中';
+          badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800';
+        }
+      },
+
+      step(dt) {
+        if (!this.playing) return;
+        const speed = this.slow ? 1.8 : 9.0;
+        this.phase += dt * speed;
+      },
+
+      draw() {
+        const res = setupCanvas(document.getElementById('canvas-m1'));
+        if (!res) return;
+        const { ctx, w, h } = res;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // 背景グリッド
+        ctx.strokeStyle = 'rgba(148,163,184,0.08)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < w; x += 40) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = 0; y < h; y += 40) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+
+        const leftPad = Math.max(82, w * 0.14);
+        const rightPad = Math.max(82, w * 0.14);
+        const fieldX = leftPad;
+        const fieldW = w - leftPad - rightPad;
+        const fieldY = h * 0.16;
+        const fieldH = h * 0.68;
+        const centerY = h * 0.5;
+
+        const isVacuumMode = this.type === 'vacuum';
+        const effectiveAir = isVacuumMode ? this.airLevel : 100;
+        const waveAmp = this.playing ? (effectiveAir > 0 ? Math.min(20, fieldW * 0.036) * (0.4 + 0.6 * (effectiveAir / 100)) : 0) : 0;
+        const speakerAmp = this.playing ? 7 : 0;
+        const speakerShift = Math.sin(this.phase) * speakerAmp;
+
+        // 真空実験のガラス容器（ベルジャー）
+        const bellX = leftPad - 58;
+        const bellW = isVacuumMode ? fieldW * 0.45 + 68 : 0;
+        if (isVacuumMode) {
+          const bellY = fieldY - 18;
+          const bellH = fieldH + 36;
+          // 容器内部の薄暗い背景（空気が減ると暗くクリアになる）
+          ctx.fillStyle = `rgba(56, 189, 248, ${0.03 + 0.08 * (effectiveAir / 100)})`;
+          ctx.beginPath();
+          ctx.roundRect(bellX, bellY, bellW, bellH, [24, 90, 12, 12]);
+          ctx.fill();
+
+          // ガラス容器の枠線
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.75)';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          // 容器ラベル
+          ctx.fillStyle = '#bae6fd';
+          ctx.font = 'bold 12px "Noto Sans JP", sans-serif';
+          ctx.fillText('ガラス容器（ベルジャー）', bellX + 12, bellY - 6);
+
+          // 真空ポンプ配管イメージ
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(bellX + bellW * 0.5, bellY + bellH);
+          ctx.lineTo(bellX + bellW * 0.5, h - 10);
+          ctx.stroke();
+        }
+
+        // 「密（濃い）」の帯をうっすら強調（空気があるとき）
+        if (this.playing && effectiveAir > 0) {
+          const waves = 2.6;
+          const steps = 60;
+          for (let i = 0; i < steps; i++) {
+            const nx = i / steps;
+            const px = fieldX + nx * fieldW;
+            // 密度変化（縦波の変位の空間微分 -cos）
+            const density = -Math.cos(nx * waves * Math.PI * 2 - this.phase);
+            if (density > 0.25) {
+              // 真空モードで空気が少ないと外の伝播も弱まる
+              const inBell = isVacuumMode && px < bellX + bellW;
+              const alphaBase = isVacuumMode ? (effectiveAir / 100) : 1;
+              const alpha = (density - 0.25) * 0.16 * alphaBase * (inBell ? 1 : 0.85);
+              ctx.fillStyle = `rgba(56, 189, 248, ${alpha})`;
+              ctx.fillRect(px, fieldY, fieldW / steps + 1, fieldH);
+            }
+          }
+        }
+
+        // 空気の粒の描画
+        const k = 2.6 * Math.PI * 2;
+        let redParticlePos = null;
+        this.particles.forEach(p => {
+          const baseX = fieldX + p.nx * fieldW;
+          const baseY = fieldY + p.ny * fieldH;
+
+          // 真空モード時：ベルジャー内部の粒は空気量に応じて消える
+          const inBell = isVacuumMode && baseX < bellX + bellW - 6;
+          if (inBell && p.threshold >= effectiveAir) {
+            return;
+          }
+          // 真空モードかつ0%なら、外側の空気もスピーカーの振動を受け取れないので静止
+          const localAmp = (isVacuumMode && effectiveAir === 0) ? 0 : waveAmp;
+          const dx = Math.sin(p.nx * k - this.phase) * localAmp;
+          const drawX = baseX + dx;
+
+          if (this.showRedDot && p.isCenter && !(inBell && effectiveAir === 0)) {
+            redParticlePos = { baseX, drawX, baseY, amp: Math.max(16, localAmp) };
+            return; // 最後に最前面へ描画
+          }
+
+          ctx.beginPath();
+          ctx.arc(drawX, baseY, 3.3, 0, Math.PI * 2);
+          ctx.fillStyle = inBell ? 'rgba(125, 211, 252, 0.9)' : 'rgba(56, 189, 248, 0.78)';
+          ctx.fill();
+        });
+
+        // 赤い粒（注目マーカー）のガイド＆最前面描画
+        if (redParticlePos) {
+          const { baseX, drawX, baseY, amp } = redParticlePos;
+          // 元の中心位置の縦点線
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = 'rgba(251, 113, 133, 0.75)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(baseX, baseY - 30);
+          ctx.lineTo(baseX, baseY + 30);
+          ctx.stroke();
+          ctx.restore();
+
+          // 往復範囲の横矢印
+          ctx.strokeStyle = '#fda4af';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(baseX - amp, baseY - 20);
+          ctx.lineTo(baseX + amp, baseY - 20);
+          ctx.stroke();
+
+          // 赤い粒本体
+          ctx.beginPath();
+          ctx.arc(drawX, baseY, 8, 0, Math.PI * 2);
+          ctx.fillStyle = '#f43f5e';
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+
+          // ラベル
+          ctx.fillStyle = '#ffe4e6';
+          ctx.font = 'bold 11px "Noto Sans JP", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('その場で往復するだけ', baseX, baseY - 36);
+          ctx.textAlign = 'left';
+        }
+
+        // 左端：スピーカー（音源）の描画
+        const spkX = leftPad - 46;
+        // スピーカー本体
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.roundRect(spkX, centerY - 34, 24, 68, 6);
+        ctx.fill();
+        // 振動板（コーン）
+        ctx.fillStyle = '#6366f1';
+        ctx.beginPath();
+        ctx.moveTo(spkX + 24, centerY - 22);
+        ctx.lineTo(spkX + 38 + speakerShift, centerY - 46);
+        ctx.lineTo(spkX + 38 + speakerShift, centerY + 46);
+        ctx.lineTo(spkX + 24, centerY + 22);
+        ctx.closePath();
+        ctx.fill();
+        // 振動しているときの小さな震え線
+        if (this.playing) {
+          ctx.strokeStyle = '#a5b4fc';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(spkX + 36 + speakerShift, centerY, 52, -0.45, 0.45);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = 'bold 12px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('スピーカー', spkX + 18, centerY + 68);
+        ctx.fillText('(音源)', spkX + 18, centerY + 84);
+
+        // 右端：耳（鼓膜）の描画
+        const earX = w - rightPad + 22;
+        const earVibe = (this.playing && effectiveAir > 0)
+          ? Math.sin(k - this.phase) * (5 * (effectiveAir / 100))
+          : 0;
+
+        // 外耳シルエット
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(earX + 22, centerY, 30, -Math.PI * 0.45, Math.PI * 0.48);
+        ctx.stroke();
+
+        // 鼓膜（振動する膜）
+        ctx.strokeStyle = (this.playing && effectiveAir > 0) ? '#34d399' : '#64748b';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(earX + 6, centerY - 20);
+        ctx.quadraticCurveTo(earX + 6 + earVibe * 2.2, centerY, earX + 6, centerY + 20);
+        ctx.stroke();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText('耳・鼓膜', earX + 18, centerY + 56);
+        ctx.fillStyle = (this.playing && effectiveAir > 0) ? '#34d399' : '#94a3b8';
+        ctx.fillText(this.playing ? (effectiveAir > 0 ? '聞こえる！' : '聞こえない') : '待機中', earX + 18, centerY + 72);
+        ctx.textAlign = 'left';
+      }
+    };
+
+    /**
+     * =========================================================================
+     * モード2：波形ラボ（オシロスコープ・振幅・振動数Hz計算）
+     * =========================================================================
+     */
+    const Mode2 = {
+      amp: 'medium',     // 'small' | 'medium' | 'large'
+      freq: 400,         // 200 | 400 | 800
+      showRef: true,
+      showGuide: false,
+      blind: false,
+      pulsePhase: 0,
+      isPulsing: false,
+      pulseEndTime: 0,
+
+      reset() {
+        this.amp = 'medium';
+        this.freq = 400;
+        this.showRef = true;
+        this.showGuide = false;
+        this.blind = false;
+        this.isPulsing = false;
+        this.updateUI();
+        hideSpoiler('m2');
+        this.draw();
+      },
+
+      triggerSound(isRef = false) {
+        const f = isRef ? 400 : this.freq;
+        const a = isRef ? 'medium' : this.amp;
+        playSineTone(f, a, 1.0);
+        this.isPulsing = true;
+        this.pulseEndTime = performance.now() + 1000;
+      },
+
+      updateUI() {
+        document.querySelectorAll('.m2-amp-btn').forEach(btn => {
+          const active = btn.dataset.amp === this.amp;
+          btn.className = `m2-amp-btn btn-press py-2.5 rounded-xl text-sm font-bold ${active ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
+        });
+        document.querySelectorAll('.m2-freq-btn').forEach(btn => {
+          const active = Number(btn.dataset.freq) === this.freq;
+          btn.className = `m2-freq-btn btn-press py-2.5 rounded-xl text-sm font-bold ${active ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
+        });
+
+        const refBtn = document.getElementById('m2-toggle-ref');
+        refBtn.className = `btn-press py-2 px-1.5 rounded-xl text-xs font-bold border ${this.showRef ? 'bg-indigo-100 text-indigo-800 border-indigo-300' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'}`;
+
+        const guideBtn = document.getElementById('m2-toggle-guide');
+        guideBtn.className = `btn-press py-2 px-1.5 rounded-xl text-xs font-bold border ${this.showGuide ? 'bg-amber-100 text-amber-900 border-amber-400' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'}`;
+
+        const blindBtn = document.getElementById('m2-toggle-blind');
+        blindBtn.className = `btn-press py-2 px-1.5 rounded-xl text-xs font-bold border ${this.blind ? 'bg-rose-100 text-rose-800 border-rose-300' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'}`;
+        document.getElementById('m2-blind-overlay').classList.toggle('hidden', !this.blind);
+
+        // 解説カードの中身を最新に更新
+        const ampLabel = this.amp === 'small' ? '小（小さい音）' : this.amp === 'large' ? '大（大きい音）' : '中（基準）';
+        const periodSec = (1 / this.freq);
+        const periodStr = this.freq === 200 ? '0.005' : this.freq === 400 ? '0.0025' : '0.00125';
+        const wavesIn10ms = this.freq * 0.01;
+        document.getElementById('m2-exp-amp').textContent = ampLabel;
+        document.getElementById('m2-exp-freq').textContent = `${this.freq} Hz`;
+        document.getElementById('m2-exp-formula').textContent = `1秒 ÷ ${periodStr}秒 = ${this.freq} Hz`;
+        document.getElementById('m2-exp-count').textContent = `※ 画面（0.01秒間）に波が ${wavesIn10ms} 個 → 1秒間では ${this.freq} 回振動`;
+      },
+
+      draw() {
+        const res = setupCanvas(document.getElementById('canvas-m2'));
+        if (!res) return;
+        const { ctx, w, h } = res;
+        ctx.clearRect(0, 0, w, h);
+
+        const padL = 44;
+        const padR = 20;
+        const padT = 26;
+        const padB = 34;
+        const gw = w - padL - padR;
+        const gh = h - padT - padB;
+        const midY = padT + gh / 2;
+
+        // 10目盛り = 0.010秒 (1目盛り = 0.001秒 = 1ms)
+        const totalTime = 0.01;
+        const cols = 10;
+        const rows = 8;
+
+        // 方眼グリッド
+        for (let i = 0; i <= cols; i++) {
+          const x = padL + (gw / cols) * i;
+          ctx.strokeStyle = i % 5 === 0 ? 'rgba(148,163,184,0.35)' : 'rgba(148,163,184,0.16)';
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + gh); ctx.stroke();
+
+          // 時間ラベル
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = 'bold 11px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          if (i % 2 === 0 || i === cols) {
+            ctx.fillText(`${(i * 0.001).toFixed(3)}s`, x, padT + gh + 18);
+          }
+        }
+        for (let j = 0; j <= rows; j++) {
+          const y = padT + (gh / rows) * j;
+          const isCenter = j === rows / 2;
+          ctx.strokeStyle = isCenter ? 'rgba(226,232,240,0.55)' : 'rgba(148,163,184,0.15)';
+          ctx.lineWidth = isCenter ? 1.5 : 1;
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + gw, y); ctx.stroke();
+        }
+        ctx.textAlign = 'left';
+
+        // Y軸ラベル
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 11px "Noto Sans JP", sans-serif';
+        ctx.fillText('+', padL - 18, padT + 12);
+        ctx.fillText('0', padL - 18, midY + 4);
+        ctx.fillText('-', padL - 18, padT + gh - 4);
+
+        const ampPxMap = { small: gh * 0.16, medium: gh * 0.28, large: gh * 0.43 };
+        const currAmpPx = ampPxMap[this.amp];
+        const refAmpPx = ampPxMap['medium'];
+
+        // 1周期・振幅ガイドの描画
+        if (this.showGuide) {
+          const periodTime = 1 / this.freq;
+          const periodPx = (periodTime / totalTime) * gw;
+
+          // 波1個分の背景ハイライト
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
+          ctx.fillRect(padL, padT, periodPx, gh);
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.75)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(padL + periodPx, padT);
+          ctx.lineTo(padL + periodPx, padT + gh);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // 1周期の横矢印＆ラベル
+          const arrowY = padT + 18;
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(padL + 2, arrowY);
+          ctx.lineTo(padL + periodPx - 2, arrowY);
+          ctx.stroke();
+
+          ctx.fillStyle = '#fef08a';
+          ctx.font = 'bold 12px "Noto Sans JP", sans-serif';
+          ctx.textAlign = 'center';
+          const periodStr = this.freq === 200 ? '0.005秒' : this.freq === 400 ? '0.0025秒' : '0.00125秒';
+          ctx.fillText(`波1個 = ${periodStr}`, padL + periodPx / 2, arrowY - 5);
+
+          // 振幅の縦矢印（最初の山の頂点）
+          const peakX = padL + periodPx * 0.25;
+          ctx.strokeStyle = '#fb7185';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(peakX, midY);
+          ctx.lineTo(peakX, midY - currAmpPx);
+          ctx.stroke();
+
+          ctx.fillStyle = '#fda4af';
+          ctx.textAlign = 'left';
+          ctx.fillText('振幅', peakX + 6, midY - currAmpPx / 2 + 4);
+        }
+
+        // 基準の波（うすいグレー破線：400Hz, 中）
+        if (this.showRef) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.65)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 5]);
+          ctx.beginPath();
+          for (let px = 0; px <= gw; px += 2) {
+            const t = (px / gw) * totalTime;
+            const y = midY - Math.sin(2 * Math.PI * 400 * t) * refAmpPx;
+            if (px === 0) ctx.moveTo(padL + px, y);
+            else ctx.lineTo(padL + px, y);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 現在の波（鮮やかなシアン、再生中はわずかに光る演出）
+        const now = performance.now();
+        if (this.isPulsing && now > this.pulseEndTime) {
+          this.isPulsing = false;
+        }
+        const phaseShift = this.isPulsing ? (now * 0.012) : 0;
+
+        ctx.save();
+        ctx.strokeStyle = this.isPulsing ? '#67e8f9' : '#22d3ee';
+        ctx.lineWidth = this.isPulsing ? 4 : 3.2;
+        if (this.isPulsing) {
+          ctx.shadowColor = '#22d3ee';
+          ctx.shadowBlur = 12;
+        }
+        ctx.beginPath();
+        for (let px = 0; px <= gw; px += 1.5) {
+          const t = (px / gw) * totalTime;
+          const y = midY - Math.sin(2 * Math.PI * this.freq * t - phaseShift) * currAmpPx;
+          if (px === 0) ctx.moveTo(padL + px, y);
+          else ctx.lineTo(padL + px, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+    };
+
+    /**
+     * =========================================================================
+     * モード3：モノコード（4条件制御＋弦振動＋連動波形）
+     * =========================================================================
+     */
+    const Mode3 = {
+      len: 'mid',        // 'long' | 'mid' | 'short'
+      thick: 'thick',    // 'thick' | 'thin'
+      tens: 'weak',      // 'weak' | 'strong'
+      pluck: 'weak',     // 'weak' | 'strong'
+      keepPrev: true,
+
+      // 現在の振動状態
+      vibEnergy: 0,      // 0〜1（はじくと1になり減衰）
+      vibPhase: 0,
+      currentWave: null, // { freq, amp }
+      prevWave: null,    // { freq, amp }
+
+      getParams() {
+        const lenMul = this.len === 'long' ? 0.72 : this.len === 'short' ? 1.48 : 1.0;
+        const thickMul = this.thick === 'thin' ? 1.25 : 0.85;
+        const tensMul = this.tens === 'strong' ? 1.28 : 0.85;
+        const freq = Math.round(300 * lenMul * thickMul * tensMul);
+        const amp = this.pluck === 'strong' ? 1.0 : 0.45;
+        return { freq, amp };
+      },
+
+      doPluck() {
+        const params = this.getParams();
+        if (this.currentWave) {
+          this.prevWave = { ...this.currentWave };
+        }
+        this.currentWave = params;
+        this.vibEnergy = 1.0;
+        this.vibPhase = 0;
+        playPluckTone(params.freq, this.pluck === 'strong');
+        this.updateExplanation();
+        this.drawWave();
+      },
+
+      reset() {
+        this.len = 'mid';
+        this.thick = 'thick';
+        this.tens = 'weak';
+        this.pluck = 'weak';
+        this.keepPrev = true;
+        this.vibEnergy = 0;
+        this.currentWave = null;
+        this.prevWave = null;
+        this.updateUI();
+        hideSpoiler('m3');
+        this.drawString();
+        this.drawWave();
+      },
+
+      updateExplanation() {
+        const p = this.getParams();
+        const baseFreq = Math.round(300 * 1.0 * 0.85 * 0.85); // 217Hz
+        let pitchTxt = '基準の高さ';
+        if (p.freq > baseFreq + 25) pitchTxt = '基準より高い音';
+        else if (p.freq < baseFreq - 20) pitchTxt = '基準より低い音';
+        const volTxt = this.pluck === 'strong' ? '大きい音（振幅が大）' : '小さい音（振幅が小）';
+        document.getElementById('m3-exp-result').textContent = `${pitchTxt}（約${p.freq}Hz）・${volTxt}`;
+      },
+
+      updateUI() {
+        const mapBtn = (selector, attr, val) => {
+          document.querySelectorAll(selector).forEach(btn => {
+            const active = btn.dataset[attr] === val;
+            btn.className = `${selector.slice(1)} btn-press py-2 rounded-xl text-xs sm:text-sm font-bold ${active ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
+          });
+        };
+        mapBtn('.m3-len-btn', 'm3Len', this.len);
+        mapBtn('.m3-thick-btn', 'm3Thick', this.thick);
+        mapBtn('.m3-tens-btn', 'm3Tens', this.tens);
+        mapBtn('.m3-pluck-btn', 'm3Pluck', this.pluck);
+
+        const prevBtn = document.getElementById('m3-toggle-prev');
+        prevBtn.className = `btn-press w-full py-2 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 ${this.keepPrev ? 'bg-indigo-100 text-indigo-800 border-indigo-300' : 'bg-slate-100 text-slate-600 border-slate-200'}`;
+        prevBtn.innerHTML = `<span>${this.keepPrev ? '☑' : '☐'}</span><span>1つ前の波形をうすく残す：${this.keepPrev ? 'ON' : 'OFF'}</span>`;
+
+        const lenJa = this.len === 'long' ? '長い' : this.len === 'short' ? '短い' : 'ふつう';
+        const thickJa = this.thick === 'thin' ? '細い' : '太い';
+        const tensJa = this.tens === 'strong' ? '強い張り' : '弱い張り';
+        const pluckJa = this.pluck === 'strong' ? '強くはじく' : '弱くはじく';
+        document.getElementById('m3-cond-summary').textContent = `${lenJa}・${thickJa}・${tensJa}・${pluckJa}`;
+
+        this.updateExplanation();
+      },
+
+      step(dt) {
+        if (this.vibEnergy > 0.005) {
+          const p = this.getParams();
+          this.vibPhase += dt * (p.freq * 0.14);
+          this.vibEnergy *= Math.pow(0.18, dt);
+          if (this.vibEnergy < 0.005) this.vibEnergy = 0;
+        }
+      },
+
+      drawString() {
+        const res = setupCanvas(document.getElementById('canvas-m3-string'));
+        if (!res) return;
+        const { ctx, w, h } = res;
+        ctx.clearRect(0, 0, w, h);
+
+        const boxX = w * 0.08;
+        const boxW = w * 0.74;
+        const boxY = h * 0.56;
+        const boxH = h * 0.30;
+
+        // 共鳴箱（木製）
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, boxW, boxH, 8);
+        ctx.fill();
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(boxX + 10, boxY + boxH * 0.32, boxW - 20, boxH * 0.36);
+
+        // 左の固定支柱
+        const leftNutX = boxX + 26;
+        const stringY = boxY - 26;
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(leftNutX - 5, stringY - 6, 10, 32);
+
+        // 駒（こま）の位置：長さに応じてスライド
+        const ratio = this.len === 'long' ? 0.88 : this.len === 'short' ? 0.42 : 0.65;
+        const bridgeX = leftNutX + (boxW - 60) * ratio;
+
+        // 駒の描画（三角形の木片）
+        ctx.fillStyle = '#78350f';
+        ctx.beginPath();
+        ctx.moveTo(bridgeX, stringY);
+        ctx.lineTo(bridgeX - 11, boxY);
+        ctx.lineTo(bridgeX + 11, boxY);
+        ctx.closePath();
+        ctx.fill();
+
+        // 右端の滑車
+        const pulleyX = boxX + boxW + 10;
+        const pulleyY = stringY + 12;
+        ctx.fillStyle = '#64748b';
+        ctx.beginPath();
+        ctx.arc(pulleyX, pulleyY, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.arc(pulleyX, pulleyY, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 弦（駒から滑車→おもりへ）
+        const lineW = this.thick === 'thick' ? 4.2 : 1.8;
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = lineW;
+        ctx.beginPath();
+        ctx.moveTo(bridgeX, stringY);
+        ctx.lineTo(pulleyX, stringY);
+        ctx.stroke();
+
+        // 垂れ下がる糸とおもり
+        const weightCount = this.tens === 'strong' ? 3 : 1;
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(pulleyX + 12, pulleyY);
+        ctx.lineTo(pulleyX + 12, pulleyY + 26);
+        ctx.stroke();
+
+        for (let i = 0; i < weightCount; i++) {
+          const wy = pulleyY + 26 + i * 20;
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath();
+          ctx.roundRect(pulleyX + 1, wy, 22, 16, 4);
+          ctx.fill();
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#475569';
+        ctx.font = 'bold 11px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`おもり×${weightCount}`, pulleyX + 12, pulleyY + 26 + weightCount * 20 + 14);
+
+        // 振動する弦（左固定点〜駒）
+        const maxSwing = (this.pluck === 'strong' ? 24 : 11) * this.vibEnergy;
+        const currSwing = Math.sin(this.vibPhase) * maxSwing;
+
+        // 振動中の残像（ぼかし帯）
+        if (this.vibEnergy > 0.04) {
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+          ctx.beginPath();
+          ctx.moveTo(leftNutX, stringY);
+          ctx.quadraticCurveTo((leftNutX + bridgeX) / 2, stringY - maxSwing * 1.4, bridgeX, stringY);
+          ctx.quadraticCurveTo((leftNutX + bridgeX) / 2, stringY + maxSwing * 1.4, leftNutX, stringY);
+          ctx.fill();
+        }
+
+        // 弦本体
+        ctx.strokeStyle = this.vibEnergy > 0.05 ? '#ea580c' : '#0f172a';
+        ctx.lineWidth = lineW;
+        ctx.beginPath();
+        ctx.moveTo(leftNutX, stringY);
+        ctx.quadraticCurveTo((leftNutX + bridgeX) / 2, stringY + currSwing * 1.4, bridgeX, stringY);
+        ctx.stroke();
+
+        // 振動する長さのガイド矢印
+        const guideY = stringY - 28;
+        ctx.strokeStyle = '#6366f1';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(leftNutX, guideY);
+        ctx.lineTo(bridgeX, guideY);
+        ctx.stroke();
+        ctx.fillStyle = '#4338ca';
+        ctx.font = 'bold 11px "Noto Sans JP", sans-serif';
+        ctx.fillText('振動する部分', (leftNutX + bridgeX) / 2, guideY - 6);
+        ctx.textAlign = 'left';
+      },
+
+      drawWave() {
+        const res = setupCanvas(document.getElementById('canvas-m3-wave'));
+        if (!res) return;
+        const { ctx, w, h } = res;
+        ctx.clearRect(0, 0, w, h);
+
+        const padX = 20;
+        const padY = 16;
+        const gw = w - padX * 2;
+        const gh = h - padY * 2;
+        const midY = h / 2;
+
+        // グリッド
+        ctx.strokeStyle = 'rgba(148,163,184,0.14)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 10; i++) {
+          const x = padX + (gw / 10) * i;
+          ctx.beginPath(); ctx.moveTo(x, padY); ctx.lineTo(x, h - padY); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(226,232,240,0.45)';
+        ctx.beginPath(); ctx.moveTo(padX, midY); ctx.lineTo(w - padX, midY); ctx.stroke();
+
+        if (!this.currentWave) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = 'bold 13px "Noto Sans JP", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('「弦をはじく！」を押すと、ここに波形が表示されます', w / 2, midY - 12);
+          ctx.textAlign = 'left';
+          return;
+        }
+
+        const totalTime = 0.012;
+        const maxAmpPx = gh * 0.44;
+
+        // 1つ前の波形（比較用・うすい破線）
+        if (this.keepPrev && this.prevWave) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 5]);
+          ctx.beginPath();
+          for (let px = 0; px <= gw; px += 2) {
+            const t = (px / gw) * totalTime;
+            const y = midY - Math.sin(2 * Math.PI * this.prevWave.freq * t) * (this.prevWave.amp * maxAmpPx);
+            if (px === 0) ctx.moveTo(padX + px, y);
+            else ctx.lineTo(padX + px, y);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 今回の波形
+        ctx.save();
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let px = 0; px <= gw; px += 1.5) {
+          const t = (px / gw) * totalTime;
+          const y = midY - Math.sin(2 * Math.PI * this.currentWave.freq * t) * (this.currentWave.amp * maxAmpPx);
+          if (px === 0) ctx.moveTo(padX + px, y);
+          else ctx.lineTo(padX + px, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+    };
+
+    /**
+     * =========================================================================
+     * モード4：音の速さ（花火・雷の片道＆やまびこの往復）
+     * =========================================================================
+     */
+    const Mode4 = {
+      scene: 'firework',  // 'firework' | 'echo'
+      distance: 680,      // 340, 680, 1020, 1700
+      speed: 340,         // 340 | 331
+      pauseAtCliff: false,
+      hideDist: false,
+
+      state: 'idle',      // 'idle' | 'running' | 'pausedCliff' | 'paused' | 'done'
+      elapsed: 0,
+      flashAlpha: 0,
+      cliffPausedAlready: false,
+
+      getTotalTime() {
+        const totalDist = this.scene === 'echo' ? this.distance * 2 : this.distance;
+        return totalDist / this.speed;
+      },
+
+      startOrToggle() {
+        if (this.state === 'idle' || this.state === 'done') {
+          this.elapsed = 0;
+          this.cliffPausedAlready = false;
+          this.state = 'running';
+          if (this.scene === 'firework') {
+            this.flashAlpha = 1.0; // 光は一瞬で届く演出
+          } else {
+            playEffectSound('shout');
+          }
+        } else if (this.state === 'running') {
+          this.state = 'paused';
+        } else if (this.state === 'paused' || this.state === 'pausedCliff') {
+          this.state = 'running';
+        }
+        this.updateUI();
+      },
+
+      resetRunOnly() {
+        this.state = 'idle';
+        this.elapsed = 0;
+        this.flashAlpha = 0;
+        this.cliffPausedAlready = false;
+        this.updateUI();
+        this.draw();
+      },
+
+      reset() {
+        this.scene = 'firework';
+        this.distance = 680;
+        this.speed = 340;
+        this.pauseAtCliff = false;
+        this.hideDist = false;
+        this.resetRunOnly();
+        hideSpoiler('m4');
+      },
+
+      updateUI() {
+        document.querySelectorAll('.m4-scene-btn').forEach(btn => {
+          const active = btn.dataset.m4Scene === this.scene;
+          btn.className = `m4-scene-btn btn-press py-2.5 px-2 rounded-xl text-sm font-bold ${active ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
+        });
+        document.querySelectorAll('.m4-dist-btn').forEach(btn => {
+          const active = Number(btn.dataset.dist) === this.distance;
+          btn.className = `m4-dist-btn btn-press py-2.5 rounded-xl text-xs sm:text-sm font-bold ${active ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
+        });
+        document.querySelectorAll('.m4-speed-btn').forEach(btn => {
+          const active = Number(btn.dataset.speed) === this.speed;
+          btn.className = `m4-speed-btn btn-press px-2.5 py-1 rounded-lg font-bold ${active ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`;
+        });
+
+        // 崖で一時停止トグル（やまびこ時のみ有効）
+        const cliffBtn = document.getElementById('m4-toggle-cliff');
+        const isEcho = this.scene === 'echo';
+        cliffBtn.disabled = !isEcho;
+        if (!isEcho) {
+          cliffBtn.textContent = '崖で一時停止(往復用)';
+          cliffBtn.className = 'btn-press py-2 px-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed';
+        } else {
+          cliffBtn.textContent = `崖で一時停止：${this.pauseAtCliff ? 'ON' : 'OFF'}`;
+          cliffBtn.className = `btn-press py-2 px-2 rounded-xl text-xs font-bold border ${this.pauseAtCliff ? 'bg-amber-100 text-amber-900 border-amber-400' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'}`;
+        }
+
+        const hideBtn = document.getElementById('m4-toggle-hidedist');
+        hideBtn.textContent = `距離を隠す：${this.hideDist ? 'ON' : 'OFF'}`;
+        hideBtn.className = `btn-press py-2 px-2 rounded-xl text-xs font-bold border ${this.hideDist ? 'bg-rose-100 text-rose-800 border-rose-300' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'}`;
+
+        // スタート・一時停止ボタン表示
+        const startBtn = document.getElementById('m4-btn-start');
+        const sIcon = document.getElementById('m4-start-icon');
+        const sText = document.getElementById('m4-start-text');
+        if (this.state === 'running') {
+          sIcon.textContent = '⏸'; sText.textContent = '一時停止';
+          startBtn.className = 'btn-press py-3 px-3 rounded-xl text-sm font-black bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-sm flex items-center justify-center gap-1.5';
+        } else if (this.state === 'pausedCliff' || this.state === 'paused') {
+          sIcon.textContent = '▶'; sText.textContent = '再開する';
+          startBtn.className = 'btn-press py-3 px-3 rounded-xl text-sm font-black bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm flex items-center justify-center gap-1.5';
+        } else {
+          sIcon.textContent = '▶'; sText.textContent = this.state === 'done' ? 'もう一度' : 'スタート';
+          startBtn.className = 'btn-press py-3 px-3 rounded-xl text-sm font-black bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm flex items-center justify-center gap-1.5';
+        }
+
+        // ストップウォッチ＆バッジ
+        document.getElementById('m4-stopwatch').innerHTML = `${this.elapsed.toFixed(2)} <span class="text-sm font-bold text-slate-300">秒</span>`;
+        const badge = document.getElementById('m4-phase-badge');
+        const banner = document.getElementById('m4-cliff-banner');
+        banner.classList.toggle('hidden', this.state !== 'pausedCliff');
+
+        if (this.state === 'idle') {
+          badge.textContent = '待機中'; badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-slate-700 text-slate-200';
+        } else if (this.state === 'pausedCliff') {
+          badge.textContent = '崖で一時停止（片道）'; badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-400 text-slate-950';
+        } else if (this.state === 'done') {
+          badge.textContent = '音が到着！'; badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-500 text-white';
+        } else {
+          badge.textContent = this.scene === 'firework' ? '音が移動中...' : (this.elapsed < this.distance / this.speed ? '行き（崖へ）' : '帰り（反射！）');
+          badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-sky-500 text-white';
+        }
+
+        // 解説カードの計算式更新
+        const totalT = this.getTotalTime();
+        const tStr = Number.isInteger(totalT) ? totalT.toFixed(1) : totalT.toFixed(2);
+        if (this.scene === 'firework') {
+          document.getElementById('m4-exp-rule').textContent = '片道（花火・雷）：距離 ＝ 音の速さ × 時間';
+          document.getElementById('m4-exp-calc').textContent = `${this.speed} × ${tStr}秒 = ${this.distance} m`;
+        } else {
+          document.getElementById('m4-exp-rule').textContent = '往復（やまびこ）：距離 ＝ 音の速さ × 時間 ÷ 2';
+          document.getElementById('m4-exp-calc').textContent = `${this.speed} × ${tStr}秒 ÷ 2 = ${this.distance} m`;
+        }
+      },
+
+      step(dt) {
+        if (this.flashAlpha > 0) {
+          this.flashAlpha = Math.max(0, this.flashAlpha - dt * 2.2);
+        }
+        if (this.state !== 'running') return;
+
+        const halfTime = this.distance / this.speed;
+        const totalTime = this.getTotalTime();
+        this.elapsed += dt;
+
+        // やまびこで「崖で一時停止」ONのとき
+        if (this.scene === 'echo' && this.pauseAtCliff && !this.cliffPausedAlready && this.elapsed >= halfTime) {
+          this.elapsed = halfTime;
+          this.cliffPausedAlready = true;
+          this.state = 'pausedCliff';
+          this.updateUI();
+          return;
+        }
+
+        if (this.elapsed >= totalTime) {
+          this.elapsed = totalTime;
+          this.state = 'done';
+          playEffectSound(this.scene === 'firework' ? 'boom' : 'echoReturn');
+          this.updateUI();
+          return;
+        }
+
+        // 経過時間表示のみ軽量更新
+        document.getElementById('m4-stopwatch').innerHTML = `${this.elapsed.toFixed(2)} <span class="text-sm font-bold text-slate-300">秒</span>`;
+        if (this.scene === 'echo') {
+          const badge = document.getElementById('m4-phase-badge');
+          badge.textContent = this.elapsed < halfTime ? '行き（崖へ）' : '帰り（反射！）';
+        }
+      },
+
+      draw() {
+        const res = setupCanvas(document.getElementById('canvas-m4'));
+        if (!res) return;
+        const { ctx, w, h } = res;
+        ctx.clearRect(0, 0, w, h);
+
+        const isFirework = this.scene === 'firework';
+
+        // 背景のグラデーション
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        if (isFirework) {
+          grad.addColorStop(0, '#020617');
+          grad.addColorStop(1, '#1e293b');
+        } else {
+          grad.addColorStop(0, '#0c4a6e');
+          grad.addColorStop(1, '#0f172a');
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // 地面
+        const groundY = h * 0.78;
+        ctx.fillStyle = isFirework ? '#0f172a' : '#14532d';
+        ctx.fillRect(0, groundY, w, h - groundY);
+
+        const leftX = Math.max(58, w * 0.12);
+        const rightX = w - Math.max(70, w * 0.14);
+        const spanW = rightX - leftX;
+        const midY = groundY - 46;
+
+        // 距離ルーラー（地面の下）
+        const rulerY = groundY + 22;
+        ctx.strokeStyle = 'rgba(226,232,240,0.6)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(leftX, rulerY);
+        ctx.lineTo(rightX, rulerY);
+        ctx.moveTo(leftX, rulerY - 6); ctx.lineTo(leftX, rulerY + 6);
+        ctx.moveTo(rightX, rulerY - 6); ctx.lineTo(rightX, rulerY + 6);
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 14px Inter, "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'center';
+        const distLabel = this.hideDist ? '距離： ？ m' : `距離： ${this.distance} m`;
+        ctx.fillText(distLabel, (leftX + rightX) / 2, rulerY - 6);
+
+        // 左：観察者（人）
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.arc(leftX, groundY - 46, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(leftX, groundY - 36); ctx.lineTo(leftX, groundY - 14);
+        ctx.moveTo(leftX, groundY - 14); ctx.lineTo(leftX - 8, groundY);
+        ctx.moveTo(leftX, groundY - 14); ctx.lineTo(leftX + 8, groundY);
+        ctx.stroke();
+        ctx.font = 'bold 11px "Noto Sans JP", sans-serif';
+        ctx.fillText('観察者', leftX, groundY + 14);
+
+        // 右：花火 または 崖
+        if (isFirework) {
+          const fwY = h * 0.32;
+          // 花火のイラスト
+          const rays = 14;
+          const burstR = this.state === 'idle' ? 16 : 36;
+          for (let i = 0; i < rays; i++) {
+            const ang = (Math.PI * 2 * i) / rays;
+            ctx.strokeStyle = i % 2 === 0 ? '#fb7185' : '#facc15';
+            ctx.lineWidth = this.state === 'idle' ? 2 : 3;
+            ctx.beginPath();
+            ctx.moveTo(rightX + Math.cos(ang) * 6, fwY + Math.sin(ang) * 6);
+            ctx.lineTo(rightX + Math.cos(ang) * burstR, fwY + Math.sin(ang) * burstR);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#fde047';
+          ctx.fillText('花火', rightX, fwY + burstR + 18);
+
+          // 光の一瞬フラッシュ演出
+          if (this.flashAlpha > 0) {
+            ctx.fillStyle = `rgba(254, 249, 195, ${this.flashAlpha * 0.35})`;
+            ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = `rgba(253, 224, 71, ${this.flashAlpha})`;
+            ctx.lineWidth = 3;
+            ctx.setLineDash([8, 6]);
+            ctx.beginPath();
+            ctx.moveTo(rightX, fwY);
+            ctx.lineTo(leftX, groundY - 46);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#fef08a';
+            ctx.font = 'bold 13px "Noto Sans JP", sans-serif';
+            ctx.fillText('⚡ 光は一瞬で届いた！', (leftX + rightX) / 2, fwY - 12);
+          }
+
+          // 音の波紋（右→左へ伝播）
+          if (this.elapsed > 0) {
+            const progress = Math.min(1, (this.elapsed * this.speed) / this.distance);
+            const curX = rightX - spanW * progress;
+            // 進行軌跡
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(rightX, midY);
+            ctx.lineTo(curX, midY);
+            ctx.stroke();
+
+            // 波紋の弧（3重）
+            for (let k = 0; k < 3; k++) {
+              ctx.strokeStyle = `rgba(56, 189, 248, ${0.95 - k * 0.25})`;
+              ctx.lineWidth = 3.5 - k;
+              ctx.beginPath();
+              ctx.arc(curX + k * 10, midY, 24 + k * 7, Math.PI * 0.72, Math.PI * 1.28);
+              ctx.stroke();
+            }
+            ctx.fillStyle = '#7dd3fc';
+            ctx.font = 'bold 12px "Noto Sans JP", sans-serif';
+            ctx.fillText(`音 (${this.speed}m/s)`, curX, midY - 34);
+          }
+        } else {
+          // やまびこ：右に崖を描画
+          ctx.fillStyle = '#475569';
+          ctx.beginPath();
+          ctx.moveTo(rightX, groundY);
+          ctx.lineTo(rightX + 8, h * 0.20);
+          ctx.lineTo(w, h * 0.12);
+          ctx.lineTo(w, groundY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillText('崖（かべ）', rightX + 26, h * 0.17);
+
+          // 音の往復アニメーション
+          if (this.elapsed > 0) {
+            const traveled = this.elapsed * this.speed;
+            const going = traveled <= this.distance;
+            const pGo = Math.min(1, traveled / this.distance);
+            const pBack = going ? 0 : Math.min(1, (traveled - this.distance) / this.distance);
+
+            // 往路（青の線）
+            const goEndX = leftX + spanW * pGo;
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(leftX, midY - 12);
+            ctx.lineTo(goEndX, midY - 12);
+            ctx.stroke();
+
+            if (going) {
+              // 往路の波紋（右向き）
+              for (let k = 0; k < 3; k++) {
+                ctx.strokeStyle = `rgba(56, 189, 248, ${0.95 - k * 0.25})`;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(goEndX - k * 9, midY - 12, 20 + k * 6, -Math.PI * 0.28, Math.PI * 0.28);
+                ctx.stroke();
+              }
+              ctx.fillStyle = '#7dd3fc';
+              ctx.font = 'bold 12px "Noto Sans JP", sans-serif';
+              ctx.fillText('行き（片道）→', (leftX + goEndX) / 2, midY - 34);
+            } else {
+              // 復路（オレンジの線：反射）
+              const backEndX = rightX - spanW * pBack;
+              ctx.strokeStyle = '#fb923c';
+              ctx.lineWidth = 4;
+              ctx.beginPath();
+              ctx.moveTo(rightX, midY + 12);
+              ctx.lineTo(backEndX, midY + 12);
+              ctx.stroke();
+
+              // 復路の波紋（左向き）
+              for (let k = 0; k < 3; k++) {
+                ctx.strokeStyle = `rgba(251, 146, 60, ${0.95 - k * 0.25})`;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(backEndX + k * 9, midY + 12, 20 + k * 6, Math.PI * 0.72, Math.PI * 1.28);
+                ctx.stroke();
+              }
+              ctx.fillStyle = '#fdba74';
+              ctx.font = 'bold 12px "Noto Sans JP", sans-serif';
+              ctx.fillText('← 帰り（やまびこ）', (rightX + backEndX) / 2, midY + 38);
+            }
+          }
+        }
+        ctx.textAlign = 'left';
+      }
+    };
+
+    /**
+     * =========================================================================
+     * モード5：練習ドリル（全範囲・テスト頻出4択・図解自動生成）
+     * =========================================================================
+     */
+    const DRILL_BANK = [
+      // --- 波形・Hz ---
+      {
+        cat: 'wave', catLabel: '波形・Hz',
+        text: '図のオシロスコープ画面は、横の1目盛りが 0.001秒 です。この音の振動数は何Hzですか？',
+        hint: '波1個ぶん（山1つ＋谷1つ）の時間を読み取り、「1 ÷ 波1個の時間」で計算しよう！',
+        diagram: { type: 'scope', freq: 200, amp: 0.7 },
+        choices: ['100 Hz', '200 Hz', '400 Hz', '500 Hz'],
+        ans: 1,
+        exp: '波1個ぶんが 5目盛り（0.005秒）なので、1 ÷ 0.005 ＝ 200 Hz です。'
+      },
+      {
+        cat: 'wave', catLabel: '波形・Hz',
+        text: '図のオシロスコープ画面（1目盛り＝0.001秒）が表す音の振動数は何Hzですか？',
+        hint: '画面全体（0.01秒間）に波が何個あるか数えて100倍しても求められます。',
+        diagram: { type: 'scope', freq: 400, amp: 0.6 },
+        choices: ['200 Hz', '250 Hz', '400 Hz', '800 Hz'],
+        ans: 2,
+        exp: '波1個が 2.5目盛り（0.0025秒）、または0.01秒間に波が4個なので 4 × 100 ＝ 400 Hz です。'
+      },
+      {
+        cat: 'wave', catLabel: '波形・Hz',
+        text: '図のA（うすい点線）とB（青い実線）の音を比べたとき、BはAよりどのような音ですか？',
+        hint: '波の「高さ（ふれ幅）」が音の大きさ、波の「数（細かさ）」が音の高さです。',
+        diagram: { type: 'scopeCompare', fA: 200, aA: 0.75, fB: 400, aB: 0.35 },
+        choices: ['高くて、大きい音', '高くて、小さい音', '低くて、大きい音', '低くて、小さい音'],
+        ans: 1,
+        exp: 'BはAより波の数が多い（振動数が大きい）ので「高い音」、ふれ幅（振幅）が小さいので「小さい音」です。'
+      },
+      {
+        cat: 'wave', catLabel: '波形・Hz',
+        text: '図のA（うすい点線）とB（青い実線）を比べたとき、BはAよりどのような音ですか？',
+        hint: '波の山の数は同じか違うか、ふれ幅はどう変わっているかを見よう！',
+        diagram: { type: 'scopeCompare', fA: 400, aA: 0.35, fB: 200, aB: 0.85 },
+        choices: ['低くて、大きい音', '低くて、小さい音', '高くて、大きい音', '高さは同じで、大きい音'],
+        ans: 0,
+        exp: 'Bは波の幅が広い（振動数が小さい）ので「低い音」、振幅が大きいので「大きい音」です。'
+      },
+      {
+        cat: 'wave', catLabel: '波形・Hz',
+        text: '音源が 1秒間に振動する回数 のことを何といいますか？また、その単位は何ですか？',
+        hint: '「ふれ幅」は振幅。1秒間の回数は…？',
+        diagram: { type: 'scope', freq: 500, amp: 0.75 },
+        choices: ['振幅・単位は m', '振動数・単位は Hz（ヘルツ）', '音速・単位は m/s', '波長・単位は Hz（ヘルツ）'],
+        ans: 1,
+        exp: '1秒間の振動回数を「振動数」といい、単位は Hz（ヘルツ）を使います。'
+      },
+      // --- モノコード ---
+      {
+        cat: 'mono', catLabel: 'モノコード',
+        text: 'モノコードの弦を、同じ条件のまま「弱くはじいたとき」から「強くはじいたとき」に変えました。音はどう変わりますか？',
+        hint: '【頻出ひっかけ！】はじく強さを変えたとき、「音の高さ」は変わるでしょうか？',
+        diagram: { type: 'monoCard', label: 'はじく強さ：弱 → 強' },
+        choices: ['大きくなり、高くなる', '大きくなり、高さは変わらない', '大きさは変わらず、高くなる', '大きくなり、低くなる'],
+        ans: 1,
+        exp: '強くはじくと「振幅（音の大きさ）」だけが大きくなり、振動数（音の高さ）は変わりません！'
+      },
+      {
+        cat: 'mono', catLabel: 'モノコード',
+        text: 'モノコードで、今よりも「高い音」を出すための方法として、正しい組み合わせはどれですか？',
+        hint: '弦が素早くブルブル震えやすい条件（3つ）を思い出そう。',
+        diagram: { type: 'monoCard', label: '高い音にする条件は？' },
+        choices: ['弦を長くし、太くする', '弦を短くし、弱く張る', '弦を短くし、細くし、強く張る', '弦を太くし、強くはじく'],
+        ans: 2,
+        exp: '音を高くする3条件は「短くする」「細くする」「強く張る」です。'
+      },
+      {
+        cat: 'mono', catLabel: 'モノコード',
+        text: 'モノコードのおもりの数を増やして弦を強く張ると、弦の振動数と音の高さはどうなりますか？',
+        hint: 'ギターのペグを巻いてピンと張ると、音はどうなったかな？',
+        diagram: { type: 'monoCard', label: 'おもり：1個 → 3個（強く張る）' },
+        choices: ['振動数が大きくなり、音が高くなる', '振動数が小さくなり、音が高くなる', '振動数が大きくなり、音が低くなる', '振動数は変わらず、音が大きくなる'],
+        ans: 0,
+        exp: '弦を強く張るほど速く振動するようになるため、振動数が大きくなり音が高くなります。'
+      },
+      {
+        cat: 'mono', catLabel: 'モノコード',
+        text: 'モノコードの「太い弦」を「細い弦」に取りかえ、同じ長さ・張り方で同じ強さにはじきました。波形はどう変わりますか？',
+        hint: '細い弦にすると音は高くなります。波形ではどう表れる？',
+        diagram: { type: 'monoCard', label: '太い弦 → 細い弦' },
+        choices: ['波のふれ幅が大きくなる', '波の数が増える（間隔が狭くなる）', '波の数が減る（間隔が広くなる）', '波形はまったく変わらない'],
+        ans: 1,
+        exp: '弦を細くすると振動数が大きくなり（高い音になり）、オシロスコープの波の数が増えます。'
+      },
+      // --- 音の速さ・伝わり方 ---
+      {
+        cat: 'speed', catLabel: '音の速さ',
+        text: '花火が光ってから 3秒後 に音が聞こえました。花火までの距離は何mですか？（音の速さ＝340m/s）',
+        hint: '光は一瞬で届きます。花火は「片道」なので 340 × 時間 でOK！',
+        diagram: { type: 'speedMap', mode: 'firework', sec: 3 },
+        choices: ['510 m', '680 m', '1020 m', '2040 m'],
+        ans: 2,
+        exp: '片道なので、340 m/s × 3秒 ＝ 1020 m です。'
+      },
+      {
+        cat: 'speed', catLabel: 'やまびこ',
+        text: '崖に向かって「ヤッホー」と叫ぶと、4秒後 にやまびこが聞こえました。崖までの距離は何mですか？（音の速さ＝340m/s）',
+        hint: '【超頻出ひっかけ！】4秒は崖まで「行って・戻ってくる（往復）」の時間です！',
+        diagram: { type: 'speedMap', mode: 'echo', sec: 4 },
+        choices: ['340 m', '680 m', '1020 m', '1360 m'],
+        ans: 1,
+        exp: '往復で 340 × 4 ＝ 1360 m。崖までの距離は片道なので ÷ 2 をして 680 m です！'
+      },
+      {
+        cat: 'speed', catLabel: 'やまびこ',
+        text: '510 m はなれた崖に向かって叫びました。やまびこが聞こえるのは何秒後ですか？（音の速さ＝340m/s）',
+        hint: '音が実際に進む距離は、往復なので 510m × 2 ＝ 1020m です！',
+        diagram: { type: 'speedMap', mode: 'echoDist', dist: 510 },
+        choices: ['1.5 秒後', '2.0 秒後', '3.0 秒後', '4.0 秒後'],
+        ans: 2,
+        exp: '往復の距離は 510 × 2 ＝ 1020 m。時間は 1020 ÷ 340 ＝ 3.0 秒後です。'
+      },
+      {
+        cat: 'speed', catLabel: '伝わり方',
+        text: 'ガラス容器の中に鳴っているブザーを入れ、真空ポンプで空気を完全に抜きました。どうなりますか？',
+        hint: '音を伝える「空気（物質）」がなくなると…？',
+        diagram: { type: 'vacuumIcon' },
+        choices: ['ブザーは振動したままだが、音は聞こえない', 'ブザーの振動が止まり、音も聞こえない', '空気のじゃまがなくなり、音が大きく聞こえる', '音の高さだけが低くなる'],
+        ans: 0,
+        exp: 'ブザー自体は振動していますが、振動を伝える空気がないため音は聞こえません。'
+      },
+      {
+        cat: 'speed', catLabel: '伝わり方',
+        text: '音が空気中を伝わるとき、1つ1つの空気の粒はどのように動いていますか？',
+        hint: 'モード1の「赤い粒」の動きを思い出してみよう！',
+        diagram: { type: 'particleIcon' },
+        choices: ['音源から耳まで、まっすぐ飛んでいく', 'その場で左右に往復振動するだけ', '上下に波打つように動く', 'まったく動かず静止している'],
+        ans: 1,
+        exp: '空気の粒は耳まで運ばれるのではなく、その場で左右に往復振動して隣へ振動を伝えます。'
+      }
+    ];
+
+    const Mode5 = {
+      category: 'all',
+      qIndex: 0,
+      currentQ: null,
+      answered: false,
+      score: 0,
+      streak: 0,
+      askedCount: 0,
+      lastQRef: null,
+
+      getPool() {
+        if (this.category === 'all') return DRILL_BANK;
+        return DRILL_BANK.filter(q => q.cat === this.category);
+      },
+
+      nextQuestion() {
+        const pool = this.getPool();
+        let candidates = pool.filter(q => q !== this.lastQRef);
+        if (candidates.length === 0) candidates = pool;
+        const picked = candidates[Math.floor(Math.random() * candidates.length)];
+        this.currentQ = picked;
+        this.lastQRef = picked;
+        this.answered = false;
+        this.askedCount += 1;
+        this.renderQuestion();
+      },
+
+      renderQuestion() {
+        const q = this.currentQ;
+        if (!q) return;
+
+        document.getElementById('m5-q-cat').textContent = q.catLabel;
+        document.getElementById('m5-q-num').textContent = `第 ${this.askedCount} 問`;
+        document.getElementById('m5-q-text').textContent = q.text;
+
+        const hintBox = document.getElementById('m5-hint-box');
+        hintBox.textContent = `💡 ヒント：${q.hint}`;
+        hintBox.classList.add('hidden');
+
+        // 4択ボタン生成
+        const container = document.getElementById('m5-choices');
+        container.innerHTML = '';
+        const labels = ['ア', 'イ', 'ウ', 'エ'];
+        q.choices.forEach((choiceText, idx) => {
+          const btn = document.createElement('button');
+          btn.className = 'm5-choice-btn btn-press w-full text-left px-4 py-3 rounded-xl bg-white hover:bg-indigo-50 border-2 border-slate-200 hover:border-indigo-400 font-bold text-xs sm:text-sm text-slate-800 flex items-center gap-3 shadow-sm';
+          btn.innerHTML = `<span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 font-black flex items-center justify-center shrink-0">${labels[idx]}</span><span>${choiceText}</span>`;
+          btn.addEventListener('click', () => this.handleAnswer(idx));
+          container.appendChild(btn);
+        });
+
+        document.getElementById('m5-feedback').classList.add('hidden');
+        this.drawDiagram();
+      },
+
+      handleAnswer(selectedIdx) {
+        if (this.answered) return;
+        this.answered = true;
+        const q = this.currentQ;
+        const isCorrect = selectedIdx === q.ans;
+
+        if (isCorrect) {
+          this.score += 1;
+          this.streak += 1;
+          playEffectSound('correct');
+        } else {
+          this.streak = 0;
+          playEffectSound('wrong');
+        }
+        document.getElementById('m5-score').textContent = this.score;
+        document.getElementById('m5-streak').textContent = this.streak;
+
+        // ボタンの色分け
+        const btns = document.querySelectorAll('.m5-choice-btn');
+        btns.forEach((btn, idx) => {
+          btn.disabled = true;
+          if (idx === q.ans) {
+            btn.className = 'm5-choice-btn w-full text-left px-4 py-3 rounded-xl bg-emerald-50 border-2 border-emerald-500 font-bold text-xs sm:text-sm text-emerald-950 flex items-center gap-3';
+          } else if (idx === selectedIdx && !isCorrect) {
+            btn.className = 'm5-choice-btn w-full text-left px-4 py-3 rounded-xl bg-rose-50 border-2 border-rose-400 font-bold text-xs sm:text-sm text-rose-900 flex items-center gap-3 opacity-90';
+          } else {
+            btn.className = 'm5-choice-btn w-full text-left px-4 py-3 rounded-xl bg-slate-50 border-2 border-slate-100 font-bold text-xs sm:text-sm text-slate-400 flex items-center gap-3';
+          }
+        });
+
+        // 解説表示
+        const fb = document.getElementById('m5-feedback');
+        const title = document.getElementById('m5-fb-title');
+        const desc = document.getElementById('m5-fb-desc');
+        fb.classList.remove('hidden');
+        if (isCorrect) {
+          fb.className = 'rounded-2xl p-3.5 border-2 border-emerald-400 bg-emerald-50 text-emerald-950 flex-1 flex flex-col justify-between gap-2.5';
+          title.textContent = '⭕ 正解！よくできました！';
+        } else {
+          fb.className = 'rounded-2xl p-3.5 border-2 border-rose-300 bg-rose-50 text-rose-950 flex-1 flex flex-col justify-between gap-2.5';
+          title.textContent = '❌ おしい！解説を確認しよう';
+        }
+        desc.textContent = q.exp;
+      },
+
+      reset() {
+        this.category = 'all';
+        this.score = 0;
+        this.streak = 0;
+        this.askedCount = 0;
+        this.lastQRef = null;
+        document.getElementById('m5-score').textContent = '0';
+        document.getElementById('m5-streak').textContent = '0';
+        this.updateCatUI();
+        this.nextQuestion();
+      },
+
+      updateCatUI() {
+        document.querySelectorAll('.m5-cat-btn').forEach(btn => {
+          const active = btn.dataset.cat === this.category;
+          btn.className = `m5-cat-btn btn-press py-2 rounded-xl text-xs font-bold ${active ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
+        });
+      },
+
+      drawDiagram() {
+        const res = setupCanvas(document.getElementById('canvas-m5'));
+        if (!res || !this.currentQ) return;
+        const { ctx, w, h } = res;
+        ctx.clearRect(0, 0, w, h);
+
+        const d = this.currentQ.diagram;
+        if (d.type === 'scope' || d.type === 'scopeCompare') {
+          const padL = 32, padR = 16, padT = 20, padB = 26;
+          const gw = w - padL - padR, gh = h - padT - padB, midY = padT + gh / 2;
+          const cols = 10;
+          for (let i = 0; i <= cols; i++) {
+            const x = padL + (gw / cols) * i;
+            ctx.strokeStyle = i % 5 === 0 ? 'rgba(148,163,184,0.4)' : 'rgba(148,163,184,0.18)';
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + gh); ctx.stroke();
+            if (i % 2 === 0) {
+              ctx.fillStyle = '#94a3b8';
+              ctx.font = 'bold 10px Inter, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText(`${(i * 0.001).toFixed(3)}s`, x, padT + gh + 15);
+            }
+          }
+          ctx.strokeStyle = 'rgba(226,232,240,0.5)';
+          ctx.beginPath(); ctx.moveTo(padL, midY); ctx.lineTo(padL + gw, midY); ctx.stroke();
+
+          if (d.type === 'scopeCompare') {
+            // A（点線）
+            ctx.save();
+            ctx.strokeStyle = 'rgba(148,163,184,0.8)';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            for (let px = 0; px <= gw; px += 2) {
+              const t = (px / gw) * 0.01;
+              const y = midY - Math.sin(2 * Math.PI * d.fA * t) * (gh * 0.44 * d.aA);
+              if (px === 0) ctx.moveTo(padL + px, y); else ctx.lineTo(padL + px, y);
+            }
+            ctx.stroke();
+            ctx.restore();
+            // B（実線）
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            for (let px = 0; px <= gw; px += 2) {
+              const t = (px / gw) * 0.01;
+              const y = midY - Math.sin(2 * Math.PI * d.fB * t) * (gh * 0.44 * d.aB);
+              if (px === 0) ctx.moveTo(padL + px, y); else ctx.lineTo(padL + px, y);
+            }
+            ctx.stroke();
+
+            ctx.textAlign = 'left';
+            ctx.font = 'bold 12px "Noto Sans JP", sans-serif';
+            ctx.fillStyle = '#cbd5e1'; ctx.fillText('--- 音A', padL + 8, padT + 14);
+            ctx.fillStyle = '#38bdf8'; ctx.fillText('─── 音B', padL + 72, padT + 14);
+          } else {
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            for (let px = 0; px <= gw; px += 2) {
+              const t = (px / gw) * 0.01;
+              const y = midY - Math.sin(2 * Math.PI * d.freq * t) * (gh * 0.42 * d.amp);
+              if (px === 0) ctx.moveTo(padL + px, y); else ctx.lineTo(padL + px, y);
+            }
+            ctx.stroke();
+          }
+          ctx.textAlign = 'left';
+        } else if (d.type === 'monoCard') {
+          // モノコード簡易図
+          const bx = w * 0.14, bw = w * 0.72, by = h * 0.58;
+          ctx.fillStyle = '#b45309';
+          ctx.beginPath(); ctx.roundRect(bx, by, bw, 28, 6); ctx.fill();
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(bx + 18, by - 22); ctx.lineTo(bx + bw - 18, by - 22); ctx.stroke();
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillRect(bx + 14, by - 26, 8, 26);
+          ctx.fillRect(bx + bw - 22, by - 26, 8, 26);
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 16px "Noto Sans JP", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`🎸 ${d.label}`, w / 2, h * 0.28);
+          ctx.textAlign = 'left';
+        } else if (d.type === 'speedMap') {
+          const lx = w * 0.16, rx = w * 0.84, cy = h * 0.55;
+          ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(lx, cy + 28); ctx.lineTo(rx, cy + 28); ctx.stroke();
+          ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 14px "Noto Sans JP", sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('🧍 観察者', lx, cy + 16);
+          ctx.fillText(d.mode === 'firework' ? '🎆 花火' : '⛰️ 崖', rx, cy + 16);
+
+          if (d.mode === 'firework') {
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(rx - 20, cy - 16); ctx.lineTo(lx + 20, cy - 16); ctx.stroke();
+            ctx.fillStyle = '#7dd3fc';
+            ctx.fillText(`← 音が届くまで ${d.sec} 秒（片道）`, w / 2, cy - 28);
+            ctx.fillStyle = '#fde047';
+            ctx.fillText('距離 ＝ ？ m', w / 2, cy + 50);
+          } else {
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(lx + 20, cy - 22); ctx.lineTo(rx - 20, cy - 22); ctx.stroke();
+            ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(rx - 20, cy - 8); ctx.lineTo(lx + 20, cy - 8); ctx.stroke();
+            ctx.fillStyle = '#fdba74';
+            const topTxt = d.mode === 'echo' ? `往復で ${d.sec} 秒（行って・戻ってくる）` : '往復で ？ 秒かかる？';
+            ctx.fillText(topTxt, w / 2, cy - 36);
+            ctx.fillStyle = '#fde047';
+            ctx.fillText(d.mode === 'echo' ? '崖までの距離 ＝ ？ m' : `崖までの距離 ＝ ${d.dist} m`, w / 2, cy + 50);
+          }
+          ctx.textAlign = 'left';
+        } else {
+          // 真空・空気の粒アイコン図
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = 'bold 15px "Noto Sans JP", sans-serif';
+          ctx.textAlign = 'center';
+          if (d.type === 'vacuumIcon') {
+            ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.roundRect(w / 2 - 65, h / 2 - 44, 130, 88, [30, 30, 8, 8]); ctx.stroke();
+            ctx.fillText('🔔 空気0%（真空）', w / 2, h / 2 + 6);
+          } else {
+            for (let i = 0; i < 9; i++) {
+              ctx.beginPath();
+              ctx.arc(w * 0.2 + i * (w * 0.075), h / 2, i === 4 ? 9 : 5, 0, Math.PI * 2);
+              ctx.fillStyle = i === 4 ? '#f43f5e' : '#38bdf8';
+              ctx.fill();
+            }
+            ctx.fillStyle = '#fda4af';
+            ctx.fillText('↔ 空気の粒のうごき', w / 2, h / 2 - 26);
+          }
+          ctx.textAlign = 'left';
+        }
+      }
+    };
+
+    /**
+     * =========================================================================
+     * モード切り替え・全体イベント・アニメーションループ
+     * =========================================================================
+     */
+    function switchMode(modeNum) {
+      // タブ移動＝即ミュート停止＆再生停止（現場事故防止）
+      stopAllSounds();
+      Mode1.playing = false;
+      Mode1.updateUI();
+      if (Mode4.state === 'running') {
+        Mode4.state = 'paused';
+        Mode4.updateUI();
+      }
+
+      App.currentMode = modeNum;
+      document.querySelectorAll('.mode-panel').forEach((sec, idx) => {
+        sec.classList.toggle('hidden', idx + 1 !== modeNum);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = Number(btn.dataset.mode) === modeNum;
+        btn.className = `tab-btn btn-press px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap flex items-center gap-1.5 ${
+          active ? 'bg-indigo-600 text-white shadow' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+        }`;
+      });
+
+      // 表示直後のキャンバス再描画
+      requestAnimationFrame(() => redrawCurrentMode());
+    }
+
+    function redrawCurrentMode() {
+      if (App.currentMode === 1) Mode1.draw();
+      else if (App.currentMode === 2) Mode2.draw();
+      else if (App.currentMode === 3) { Mode3.drawString(); Mode3.drawWave(); }
+      else if (App.currentMode === 4) Mode4.draw();
+      else if (App.currentMode === 5) Mode5.drawDiagram();
+    }
+
+    function bindAllEvents() {
+      // タブ切り替え
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchMode(Number(btn.dataset.mode)));
+      });
+
+      // 全体音声トグル（初期OFF）
+      document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+        App.soundEnabled = !App.soundEnabled;
+        const btn = document.getElementById('btn-sound-toggle');
+        const icon = document.getElementById('sound-icon');
+        const label = document.getElementById('sound-label');
+        if (App.soundEnabled) {
+          ensureAudioContext();
+          icon.textContent = '🔊';
+          label.textContent = '音声 ON';
+          btn.className = 'btn-press flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 text-white border border-emerald-500 hover:bg-emerald-500 shadow';
+          showToast('🔊 音声をONにしました');
+          Mode1.updateSound();
+        } else {
+          stopAllSounds();
+          icon.textContent = '🔇';
+          label.textContent = '消音中 (OFF)';
+          btn.className = 'btn-press flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-700 text-slate-200 border border-slate-600 hover:bg-slate-600';
+          showToast('🔇 消音モードにしました');
+        }
+      });
+
+      // 共通リセット（現在開いているモードを初期状態に戻す）
+      document.getElementById('btn-global-reset').addEventListener('click', () => {
+        stopAllSounds();
+        if (App.currentMode === 1) Mode1.reset();
+        else if (App.currentMode === 2) Mode2.reset();
+        else if (App.currentMode === 3) Mode3.reset();
+        else if (App.currentMode === 4) Mode4.reset();
+        else if (App.currentMode === 5) Mode5.reset();
+        showToast('↺ 現在の画面をリセットしました');
+      });
+
+      // --- モード1 イベント ---
+      document.querySelectorAll('.m1-type-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          Mode1.type = btn.dataset.m1Type;
+          Mode1.updateUI();
+          Mode1.updateSound();
+          Mode1.draw();
+        });
+      });
+      document.getElementById('m1-btn-play').addEventListener('click', () => {
+        Mode1.playing = !Mode1.playing;
+        Mode1.updateUI();
+        Mode1.updateSound();
+      });
+      document.getElementById('m1-btn-slow').addEventListener('click', () => {
+        Mode1.slow = !Mode1.slow;
+        Mode1.updateUI();
+      });
+      document.getElementById('m1-btn-reddot').addEventListener('click', () => {
+        Mode1.showRedDot = !Mode1.showRedDot;
+        Mode1.updateUI();
+        Mode1.draw();
+      });
+      document.querySelectorAll('.m1-air-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          Mode1.airLevel = Number(btn.dataset.air);
+          Mode1.updateUI();
+          Mode1.updateSound();
+          Mode1.draw();
+        });
+      });
+
+      // --- モード2 イベント ---
+      document.querySelectorAll('.m2-amp-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          Mode2.amp = btn.dataset.amp;
+          Mode2.updateUI();
+          Mode2.draw();
+        });
+      });
+      document.querySelectorAll('.m2-freq-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          Mode2.freq = Number(btn.dataset.freq);
+          Mode2.updateUI();
+          Mode2.draw();
+        });
+      });
+      document.getElementById('m2-btn-play-curr').addEventListener('click', () => Mode2.triggerSound(false));
+      document.getElementById('m2-btn-play-ref').addEventListener('click', () => Mode2.triggerSound(true));
+      document.getElementById('m2-toggle-ref').addEventListener('click', () => {
+        Mode2.showRef = !Mode2.showRef; Mode2.updateUI(); Mode2.draw();
+      });
+      document.getElementById('m2-toggle-guide').addEventListener('click', () => {
+        Mode2.showGuide = !Mode2.showGuide; Mode2.updateUI(); Mode2.draw();
+      });
+      document.getElementById('m2-toggle-blind').addEventListener('click', () => {
+        Mode2.blind = !Mode2.blind; Mode2.updateUI();
+      });
+      document.getElementById('m2-btn-unblind').addEventListener('click', () => {
+        Mode2.blind = false; Mode2.updateUI(); Mode2.draw();
+      });
+
+      // --- モード3 イベント ---
+      document.querySelectorAll('.m3-len-btn').forEach(btn => {
+        btn.addEventListener('click', () => { Mode3.len = btn.dataset.m3Len; Mode3.updateUI(); Mode3.drawString(); });
+      });
+      document.querySelectorAll('.m3-thick-btn').forEach(btn => {
+        btn.addEventListener('click', () => { Mode3.thick = btn.dataset.m3Thick; Mode3.updateUI(); Mode3.drawString(); });
+      });
+      document.querySelectorAll('.m3-tens-btn').forEach(btn => {
+        btn.addEventListener('click', () => { Mode3.tens = btn.dataset.m3Tens; Mode3.updateUI(); Mode3.drawString(); });
+      });
+      document.querySelectorAll('.m3-pluck-btn').forEach(btn => {
+        btn.addEventListener('click', () => { Mode3.pluck = btn.dataset.m3Pluck; Mode3.updateUI(); });
+      });
+      document.getElementById('m3-btn-pluck').addEventListener('click', () => Mode3.doPluck());
+      document.getElementById('canvas-m3-string').addEventListener('click', () => Mode3.doPluck());
+      document.getElementById('m3-toggle-prev').addEventListener('click', () => {
+        Mode3.keepPrev = !Mode3.keepPrev; Mode3.updateUI(); Mode3.drawWave();
+      });
+
+      // --- モード4 イベント ---
+      document.querySelectorAll('.m4-scene-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          Mode4.scene = btn.dataset.m4Scene;
+          Mode4.resetRunOnly();
+        });
+      });
+      document.querySelectorAll('.m4-dist-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          Mode4.distance = Number(btn.dataset.dist);
+          Mode4.resetRunOnly();
+        });
+      });
+      document.querySelectorAll('.m4-speed-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          Mode4.speed = Number(btn.dataset.speed);
+          Mode4.resetRunOnly();
+        });
+      });
+      document.getElementById('m4-btn-start').addEventListener('click', () => Mode4.startOrToggle());
+      document.getElementById('m4-btn-reset').addEventListener('click', () => Mode4.resetRunOnly());
+      document.getElementById('m4-toggle-cliff').addEventListener('click', () => {
+        Mode4.pauseAtCliff = !Mode4.pauseAtCliff; Mode4.updateUI();
+      });
+      document.getElementById('m4-toggle-hidedist').addEventListener('click', () => {
+        Mode4.hideDist = !Mode4.hideDist; Mode4.updateUI(); Mode4.draw();
+      });
+
+      // --- モード5 イベント ---
+      document.querySelectorAll('.m5-cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          Mode5.category = btn.dataset.cat;
+          Mode5.updateCatUI();
+          Mode5.nextQuestion();
+        });
+      });
+      document.getElementById('m5-btn-hint').addEventListener('click', () => {
+        document.getElementById('m5-hint-box').classList.toggle('hidden');
+      });
+      document.getElementById('m5-btn-next').addEventListener('click', () => Mode5.nextQuestion());
+
+      // リサイズ監視
+      window.addEventListener('resize', () => redrawCurrentMode());
+    }
+
+    // メインアニメーションループ
+    let lastTimestamp = 0;
+    function animateLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+      lastTimestamp = timestamp;
+
+      if (App.currentMode === 1 && Mode1.playing) {
+        Mode1.step(dt);
+        Mode1.draw();
+      } else if (App.currentMode === 2 && Mode2.isPulsing) {
+        Mode2.draw();
+      } else if (App.currentMode === 3 && Mode3.vibEnergy > 0) {
+        Mode3.step(dt);
+        Mode3.drawString();
+      } else if (App.currentMode === 4 && (Mode4.state === 'running' || Mode4.flashAlpha > 0)) {
+        Mode4.step(dt);
+        Mode4.draw();
+      }
+
+      requestAnimationFrame(animateLoop);
+    }
+
+    // ページ読み込み完了後に初期化＆ループ開始
+    window.onload = function () {
+      initSpoilers();
+      Mode1.initParticles();
+      Mode1.updateUI();
+      Mode2.updateUI();
+      Mode3.updateUI();
+      Mode4.updateUI();
+      Mode5.updateCatUI();
+      Mode5.nextQuestion();
+      bindAllEvents();
+      redrawCurrentMode();
+      requestAnimationFrame(animateLoop);
+    };
+  </script>
+</body>
+</html>
